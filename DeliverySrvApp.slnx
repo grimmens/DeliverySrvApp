@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="deliverysrvapp.client/deliverysrvapp.client.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="DeliverySrvApp.Server/DeliverySrvApp.Server.csproj" />
+</Solution>
