@@ -1,9 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace DeliverySrvApp.Server.Models;
 
 public class OrderUserAssignment
 {
     public int Id { get; set; }
     public int OrderId { get; set; }
+    [JsonIgnore]
     public Order Order { get; set; } = null!;
     // FK to ApplicationUser.Id (AspNetUsers)
     public string UserId { get; set; } = string.Empty;

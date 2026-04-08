@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace DeliverySrvApp.Server.Models;
 
 public class Topping
@@ -7,5 +9,6 @@ public class Topping
     public decimal Price { get; set; }
     public bool IsAvailable { get; set; } = true;
 
+    [JsonIgnore]
     public List<MenuItemTopping> MenuItemToppings { get; set; } = [];
 }

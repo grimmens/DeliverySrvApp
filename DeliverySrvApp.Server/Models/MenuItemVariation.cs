@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace DeliverySrvApp.Server.Models;
 
 public class MenuItemVariation
@@ -8,5 +10,6 @@ public class MenuItemVariation
     public decimal PriceAdjustment { get; set; }
     public bool IsAvailable { get; set; } = true;
 
+    [JsonIgnore]
     public MenuItem MenuItem { get; set; } = null!;
 }

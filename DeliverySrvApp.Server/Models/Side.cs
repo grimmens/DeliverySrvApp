@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace DeliverySrvApp.Server.Models;
 
 public class Side
@@ -8,5 +10,6 @@ public class Side
     public decimal Price { get; set; }
     public bool IsAvailable { get; set; } = true;
 
+    [JsonIgnore]
     public List<MenuItemSide> MenuItemSides { get; set; } = [];
 }

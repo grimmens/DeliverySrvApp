@@ -1,11 +1,15 @@
+using System.Text.Json.Serialization;
+
 namespace DeliverySrvApp.Server.Models;
 
 public class OrderLineItem
 {
     public int Id { get; set; }
     public int OrderId { get; set; }
+    [JsonIgnore]
     public Order Order { get; set; } = null!;
     public int MenuItemId { get; set; }
+    [JsonIgnore]
     public MenuItem MenuItem { get; set; } = null!;
     public int? MenuItemVariationId { get; set; }
     public MenuItemVariation? Variation { get; set; }
