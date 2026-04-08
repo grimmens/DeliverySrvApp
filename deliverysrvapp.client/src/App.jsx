@@ -1,51 +1,50 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import 'devextreme/dist/css/dx.light.css';
 import './App.css';
+import MenuItemsPage from './pages/MenuItemsPage';
+import ToppingsPage from './pages/ToppingsPage';
+import SidesPage from './pages/SidesPage';
+import AllergensPage from './pages/AllergensPage';
+
+const tabs = [
+    { key: 'menu', label: 'Menu Items' },
+    { key: 'toppings', label: 'Toppings' },
+    { key: 'sides', label: 'Sides' },
+    { key: 'allergens', label: 'Allergens' },
+];
 
 function App() {
-    const [forecasts, setForecasts] = useState();
-
-    useEffect(() => {
-        populateWeatherData();
-    }, []);
-
-    const contents = forecasts === undefined
-        ? <p><em>Loading... Please refresh once the ASP.NET backend has started. See <a href="https://aka.ms/jspsintegrationreact">https://aka.ms/jspsintegrationreact</a> for more details.</em></p>
-        : <table className="table table-striped" aria-labelledby="tableLabel">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Temp. (C)</th>
-                    <th>Temp. (F)</th>
-                    <th>Summary</th>
-                </tr>
-            </thead>
-            <tbody>
-                {forecasts.map(forecast =>
-                    <tr key={forecast.date}>
-                        <td>{forecast.date}</td>
-                        <td>{forecast.temperatureC}</td>
-                        <td>{forecast.temperatureF}</td>
-                        <td>{forecast.summary}</td>
-                    </tr>
-                )}
-            </tbody>
-        </table>;
+    const [activeTab, setActiveTab] = useState('menu');
 
     return (
         <div>
-            <h1 id="tableLabel">Weather forecast</h1>
-            <p>This component demonstrates fetching data from the server.</p>
-            {contents}
+            <h1>Delivery Service - Admin</h1>
+            <div style={{ display: 'flex', gap: 0, marginBottom: 20, borderBottom: '2px solid #ddd' }}>
+                {tabs.map(tab => (
+                    <button
+                        key={tab.key}
+                        onClick={() => setActiveTab(tab.key)}
+                        style={{
+                            padding: '10px 24px',
+                            border: 'none',
+                            borderBottom: activeTab === tab.key ? '3px solid #337ab7' : '3px solid transparent',
+                            background: 'none',
+                            cursor: 'pointer',
+                            fontWeight: activeTab === tab.key ? 600 : 400,
+                            fontSize: 15,
+                            color: activeTab === tab.key ? '#337ab7' : '#666',
+                        }}
+                    >
+                        {tab.label}
+                    </button>
+                ))}
+            </div>
+            {activeTab === 'menu' && <MenuItemsPage />}
+            {activeTab === 'toppings' && <ToppingsPage />}
+            {activeTab === 'sides' && <SidesPage />}
+            {activeTab === 'allergens' && <AllergensPage />}
         </div>
     );
-    
-    async function populateWeatherData() {
-        const response = await fetch('weatherforecast');
-        if (response.ok) {
-            const data = await response.json();
-            setForecasts(data);
-        }
-    }
 }
 
 export default App;
