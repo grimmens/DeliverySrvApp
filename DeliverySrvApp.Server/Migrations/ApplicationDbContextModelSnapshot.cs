@@ -22,6 +22,28 @@ namespace DeliverySrvApp.Server.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.Allergen", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Allergens");
+                });
+
             modelBuilder.Entity("DeliverySrvApp.Server.Models.MenuItem", b =>
                 {
                     b.Property<int>("Id")
@@ -45,10 +67,6 @@ namespace DeliverySrvApp.Server.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
-                    b.Property<string>("ImageUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
                     b.Property<bool>("IsAvailable")
                         .HasColumnType("bit");
 
@@ -63,6 +81,36 @@ namespace DeliverySrvApp.Server.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("MenuItems");
+                });
+
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.MenuItemAllergen", b =>
+                {
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AllergenId")
+                        .HasColumnType("int");
+
+                    b.HasKey("MenuItemId", "AllergenId");
+
+                    b.HasIndex("AllergenId");
+
+                    b.ToTable("MenuItemAllergens");
+                });
+
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.MenuItemSide", b =>
+                {
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SideId")
+                        .HasColumnType("int");
+
+                    b.HasKey("MenuItemId", "SideId");
+
+                    b.HasIndex("SideId");
+
+                    b.ToTable("MenuItemSides");
                 });
 
             modelBuilder.Entity("DeliverySrvApp.Server.Models.MenuItemTopping", b =>
@@ -110,6 +158,35 @@ namespace DeliverySrvApp.Server.Migrations
                     b.ToTable("MenuItemVariations");
                 });
 
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.Side", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Sides");
+                });
+
             modelBuilder.Entity("DeliverySrvApp.Server.Models.Topping", b =>
                 {
                     b.Property<int>("Id")
@@ -133,6 +210,44 @@ namespace DeliverySrvApp.Server.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Toppings");
+                });
+
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.MenuItemAllergen", b =>
+                {
+                    b.HasOne("DeliverySrvApp.Server.Models.Allergen", "Allergen")
+                        .WithMany("MenuItemAllergens")
+                        .HasForeignKey("AllergenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DeliverySrvApp.Server.Models.MenuItem", "MenuItem")
+                        .WithMany("MenuItemAllergens")
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Allergen");
+
+                    b.Navigation("MenuItem");
+                });
+
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.MenuItemSide", b =>
+                {
+                    b.HasOne("DeliverySrvApp.Server.Models.MenuItem", "MenuItem")
+                        .WithMany("MenuItemSides")
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DeliverySrvApp.Server.Models.Side", "Side")
+                        .WithMany("MenuItemSides")
+                        .HasForeignKey("SideId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MenuItem");
+
+                    b.Navigation("Side");
                 });
 
             modelBuilder.Entity("DeliverySrvApp.Server.Models.MenuItemTopping", b =>
@@ -165,11 +280,25 @@ namespace DeliverySrvApp.Server.Migrations
                     b.Navigation("MenuItem");
                 });
 
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.Allergen", b =>
+                {
+                    b.Navigation("MenuItemAllergens");
+                });
+
             modelBuilder.Entity("DeliverySrvApp.Server.Models.MenuItem", b =>
                 {
+                    b.Navigation("MenuItemAllergens");
+
+                    b.Navigation("MenuItemSides");
+
                     b.Navigation("MenuItemToppings");
 
                     b.Navigation("Variations");
+                });
+
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.Side", b =>
+                {
+                    b.Navigation("MenuItemSides");
                 });
 
             modelBuilder.Entity("DeliverySrvApp.Server.Models.Topping", b =>
