@@ -4,27 +4,32 @@ import { useAuth } from '../auth/AuthContext';
 const navSections = [
     {
         label: 'Orders',
-        anyPermission: ['Orders.View'],
+        anyPermission: ['Orders.View', 'Orders.Create', 'Orders.UpdateStatus'],
         items: [
-            { label: 'Orders', path: '/orders', permission: 'Orders.View', icon: '📋' },
+            { label: 'Order Manager', path: '/orders/manager', permission: 'Orders.View', icon: 'contentlayout' },
+            { label: 'All Orders', path: '/orders', permission: 'Orders.View', icon: 'orderedlist', exact: true },
+            { label: 'New Order', path: '/orders/new', permission: 'Orders.Create', icon: 'add' },
+            { label: 'Order Status', path: '/orders/manager?view=status', permission: 'Orders.UpdateStatus', icon: 'refresh' },
+            { label: 'Order History', path: '/orders/manager?view=history', permission: 'Orders.View', icon: 'clock' },
+            { label: 'Invoices', path: '/orders/manager?view=invoices', permission: 'Orders.View', icon: 'print' },
         ],
     },
     {
         label: 'Menu Management',
         anyPermission: ['MenuItems.View', 'Toppings.View', 'Sides.View', 'Allergens.View'],
         items: [
-            { label: 'Menu Items', path: '/menu-items', permission: 'MenuItems.View', icon: '🍕' },
-            { label: 'Toppings', path: '/toppings', permission: 'Toppings.View', icon: '🧀' },
-            { label: 'Sides', path: '/sides', permission: 'Sides.View', icon: '🍟' },
-            { label: 'Allergens', path: '/allergens', permission: 'Allergens.View', icon: '⚠' },
+            { label: 'Menu Items', path: '/menu-items', permission: 'MenuItems.View', icon: 'box' },
+            { label: 'Toppings', path: '/toppings', permission: 'Toppings.View', icon: 'tags' },
+            { label: 'Sides', path: '/sides', permission: 'Sides.View', icon: 'columnfield' },
+            { label: 'Allergens', path: '/allergens', permission: 'Allergens.View', icon: 'warning' },
         ],
     },
     {
         label: 'Settings',
         anyPermission: ['Settings.View', 'Users.View'],
         items: [
-            { label: 'Users', path: '/users', permission: 'Users.View', icon: '👤' },
-            { label: 'Roles & Permissions', path: '/roles', permission: 'Users.ManageRoles', icon: '🔑' },
+            { label: 'Users', path: '/users', permission: 'Users.View', icon: 'user' },
+            { label: 'Roles & Permissions', path: '/roles', permission: 'Users.ManageRoles', icon: 'key' },
         ],
     },
 ];
@@ -176,14 +181,22 @@ export default function Sidebar({ collapsed, onToggle }) {
                             <div key={section.label}>
                                 <div style={styles.sectionLabel}>{section.label}</div>
                                 {visibleItems.map((item) => {
-                                    const active = location.pathname === item.path;
+                                    const hasQuery = item.path.includes('?');
+                                    let active;
+                                    if (hasQuery) {
+                                        active = location.pathname + location.search === item.path;
+                                    } else if (item.exact) {
+                                        active = location.pathname === item.path;
+                                    } else {
+                                        active = location.pathname.startsWith(item.path);
+                                    }
                                     return (
                                         <button
                                             key={item.path}
                                             style={styles.navItem(active)}
                                             onClick={() => handleNav(item.path)}
                                         >
-                                            <span>{item.icon}</span>
+                                            <i className={`dx-icon-${item.icon}`} style={{ fontSize: 16 }} />
                                             <span>{item.label}</span>
                                         </button>
                                     );
