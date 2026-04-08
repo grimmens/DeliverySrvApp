@@ -8,4 +8,6 @@ public class OrderUserAssignment
     public string UserId { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
     public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UnassignedAt { get; set; }
+    public bool IsActive { get; set; } = true;
 }
