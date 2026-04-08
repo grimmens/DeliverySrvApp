@@ -8,10 +8,7 @@ import MenuItemsPage from './pages/MenuItemsPage';
 import ToppingsPage from './pages/ToppingsPage';
 import SidesPage from './pages/SidesPage';
 import AllergensPage from './pages/AllergensPage';
-
-function OrdersPage() {
-    return <div><h2>Orders</h2><p>Orders page coming soon.</p></div>;
-}
+import OrdersPage from './pages/OrdersPage';
 
 function UsersPage() {
     return <div><h2>Users</h2><p>Users management coming soon.</p></div>;
