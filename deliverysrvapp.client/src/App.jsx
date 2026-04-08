@@ -13,6 +13,7 @@ import OrderDetailPage from './pages/OrderDetailPage';
 import NewOrderPage from './pages/NewOrderPage';
 import UsersPage from './pages/UsersPage';
 import RolesPermissionsPage from './pages/RolesPermissionsPage';
+import OrderManagerPage from './pages/OrderManagerPage';
 
 function ProtectedRoute({ permission, children }) {
     const { hasPermission } = useAuth();
@@ -42,6 +43,7 @@ function AppRoutes() {
                 <Route path="/" element={<Navigate to="/orders" replace />} />
                 <Route path="/orders" element={<ProtectedRoute permission="Orders.View"><OrdersPage /></ProtectedRoute>} />
                 <Route path="/orders/new" element={<ProtectedRoute permission="Orders.Create"><NewOrderPage /></ProtectedRoute>} />
+                <Route path="/orders/manager" element={<ProtectedRoute permission="Orders.View"><OrderManagerPage /></ProtectedRoute>} />
                 <Route path="/orders/:id" element={<ProtectedRoute permission="Orders.View"><OrderDetailPage /></ProtectedRoute>} />
                 <Route path="/menu-items" element={<ProtectedRoute permission="MenuItems.View"><MenuItemsPage /></ProtectedRoute>} />
                 <Route path="/toppings" element={<ProtectedRoute permission="Toppings.View"><ToppingsPage /></ProtectedRoute>} />
