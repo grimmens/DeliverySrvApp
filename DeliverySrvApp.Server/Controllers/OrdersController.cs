@@ -44,6 +44,18 @@ public record CreateLineItemDiscountRequest
     public string? Reason { get; init; }
 }
 
+public record UpdateOrderRequest
+{
+    public string? CustomerName { get; init; }
+    public string? CustomerPhone { get; init; }
+    public string? CustomerAddress { get; init; }
+    public string? Notes { get; init; }
+    public string OrderType { get; init; } = string.Empty;
+    public decimal DeliveryFee { get; init; }
+    public decimal TaxAmount { get; init; }
+    public List<CreateOrderLineItemRequest> LineItems { get; init; } = [];
+}
+
 public record UpdateStatusRequest
 {
     public int StatusId { get; init; }
@@ -324,6 +336,193 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
         await db.SaveChangesAsync();
 
         return CreatedAtAction(nameof(Get), new { id = order.Id }, order);
+    }
+
+    // PUT /api/orders/{id}
+    [HttpPut("{id}")]
+    [Authorize(Policy = "Orders.Edit")]
+    [ProducesResponseType(typeof(Order), 200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    public async Task<ActionResult<Order>> Update(int id, UpdateOrderRequest request)
+    {
+        var order = await db.Orders
+            .Include(o => o.CurrentStatus)
+            .Include(o => o.LineItems).ThenInclude(li => li.Sides)
+            .Include(o => o.LineItems).ThenInclude(li => li.Toppings)
+            .Include(o => o.LineItems).ThenInclude(li => li.Discounts)
+            .FirstOrDefaultAsync(o => o.Id == id);
+
+        if (order is null)
+            return NotFound();
+
+        if (order.CurrentStatus.IsTerminal)
+            return BadRequest("Cannot edit a completed/cancelled order.");
+
+        if (request.LineItems.Count == 0)
+            return BadRequest("Order must have at least one line item.");
+
+        // Remove existing line items (cascade deletes sides/toppings/discounts)
+        db.OrderLineItems.RemoveRange(order.LineItems);
+
+        // Batch lookup referenced entities
+        var menuItemIds = request.LineItems.Select(li => li.MenuItemId).Distinct().ToList();
+        var variationIds = request.LineItems
+            .Where(li => li.VariationId.HasValue)
+            .Select(li => li.VariationId!.Value)
+            .Distinct().ToList();
+        var sideIds = request.LineItems
+            .Where(li => li.Sides != null)
+            .SelectMany(li => li.Sides!)
+            .Select(s => s.SideId)
+            .Distinct().ToList();
+        var toppingIds = request.LineItems
+            .Where(li => li.ToppingIds != null)
+            .SelectMany(li => li.ToppingIds!)
+            .Distinct().ToList();
+
+        var menuItems = await db.MenuItems
+            .Where(mi => menuItemIds.Contains(mi.Id))
+            .ToDictionaryAsync(mi => mi.Id);
+
+        var variations = await db.MenuItemVariations
+            .Where(v => variationIds.Contains(v.Id))
+            .ToDictionaryAsync(v => v.Id);
+
+        var sides = await db.Sides
+            .Where(s => sideIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id);
+
+        var toppings = await db.Toppings
+            .Where(t => toppingIds.Contains(t.Id))
+            .ToDictionaryAsync(t => t.Id);
+
+        // Rebuild line items
+        decimal subTotal = 0;
+        decimal discountTotal = 0;
+
+        order.LineItems.Clear();
+
+        foreach (var liReq in request.LineItems)
+        {
+            if (!menuItems.TryGetValue(liReq.MenuItemId, out var menuItem))
+                return BadRequest($"Menu item {liReq.MenuItemId} not found.");
+
+            var unitPrice = menuItem.BasePrice;
+
+            if (liReq.VariationId.HasValue)
+            {
+                if (!variations.TryGetValue(liReq.VariationId.Value, out var variation))
+                    return BadRequest($"Variation {liReq.VariationId.Value} not found.");
+                unitPrice += variation.PriceAdjustment;
+            }
+
+            var lineItem = new OrderLineItem
+            {
+                MenuItemId = liReq.MenuItemId,
+                MenuItemVariationId = liReq.VariationId,
+                Quantity = liReq.Quantity,
+                UnitPrice = unitPrice,
+                SpecialInstructions = liReq.SpecialInstructions
+            };
+
+            decimal sidesTotal = 0;
+            if (liReq.Sides != null)
+            {
+                foreach (var sideReq in liReq.Sides)
+                {
+                    if (!sides.TryGetValue(sideReq.SideId, out var side))
+                        return BadRequest($"Side {sideReq.SideId} not found.");
+
+                    lineItem.Sides.Add(new OrderLineItemSide
+                    {
+                        SideId = sideReq.SideId,
+                        Price = side.Price,
+                        Quantity = sideReq.Quantity
+                    });
+                    sidesTotal += side.Price * sideReq.Quantity;
+                }
+            }
+
+            decimal toppingsTotal = 0;
+            if (liReq.ToppingIds != null)
+            {
+                foreach (var toppingId in liReq.ToppingIds)
+                {
+                    if (!toppings.TryGetValue(toppingId, out var topping))
+                        return BadRequest($"Topping {toppingId} not found.");
+
+                    lineItem.Toppings.Add(new OrderLineItemTopping
+                    {
+                        ToppingId = toppingId,
+                        Price = topping.Price
+                    });
+                    toppingsTotal += topping.Price;
+                }
+            }
+
+            decimal lineDiscount = 0;
+            if (liReq.Discounts != null)
+            {
+                foreach (var discReq in liReq.Discounts)
+                {
+                    lineItem.Discounts.Add(new OrderLineItemDiscount
+                    {
+                        DiscountType = discReq.DiscountType,
+                        DiscountValue = discReq.DiscountValue,
+                        Reason = discReq.Reason
+                    });
+                    lineDiscount += discReq.DiscountValue;
+                }
+            }
+
+            lineItem.LineTotal = (unitPrice * liReq.Quantity) + sidesTotal + toppingsTotal - lineDiscount;
+            subTotal += lineItem.LineTotal;
+            discountTotal += lineDiscount;
+
+            order.LineItems.Add(lineItem);
+        }
+
+        // Update customer fields and totals
+        order.CustomerName = request.CustomerName;
+        order.CustomerPhone = request.CustomerPhone;
+        order.CustomerAddress = request.CustomerAddress;
+        order.Notes = request.Notes;
+        order.OrderType = request.OrderType;
+        order.DeliveryFee = request.DeliveryFee;
+        order.TaxAmount = request.TaxAmount;
+        order.SubTotal = subTotal;
+        order.DiscountTotal = discountTotal;
+        order.TotalAmount = subTotal + request.TaxAmount + request.DeliveryFee;
+        order.UpdatedAt = DateTime.UtcNow;
+
+        // Audit log
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        db.OrderAuditLogs.Add(new OrderAuditLog
+        {
+            OrderId = id,
+            Action = "Edited",
+            PerformedByUserId = userId,
+            Details = $"Order edited: customer={request.CustomerName}, items={request.LineItems.Count}, total={order.TotalAmount:F2}"
+        });
+
+        await db.SaveChangesAsync();
+
+        // Reload with all related data for response
+        var updated = await db.Orders
+            .Include(o => o.CurrentStatus)
+            .Include(o => o.LineItems).ThenInclude(li => li.MenuItem)
+            .Include(o => o.LineItems).ThenInclude(li => li.Variation)
+            .Include(o => o.LineItems).ThenInclude(li => li.Sides).ThenInclude(s => s.Side)
+            .Include(o => o.LineItems).ThenInclude(li => li.Toppings).ThenInclude(t => t.Topping)
+            .Include(o => o.LineItems).ThenInclude(li => li.Discounts)
+            .Include(o => o.StatusHistory).ThenInclude(sh => sh.OrderStatus)
+            .Include(o => o.UserAssignments)
+            .FirstAsync(o => o.Id == id);
+
+        return Ok(updated);
     }
 
     // PUT /api/orders/{id}/status
