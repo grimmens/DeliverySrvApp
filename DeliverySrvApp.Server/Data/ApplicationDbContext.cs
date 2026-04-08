@@ -14,6 +14,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<MenuItemVariation> MenuItemVariations => Set<MenuItemVariation>();
     public DbSet<Topping> Toppings => Set<Topping>();
     public DbSet<MenuItemTopping> MenuItemToppings => Set<MenuItemTopping>();
+    public DbSet<Side> Sides => Set<Side>();
+    public DbSet<MenuItemSide> MenuItemSides => Set<MenuItemSide>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,6 +58,28 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(e => e.Topping)
                 .WithMany(t => t.MenuItemToppings)
                 .HasForeignKey(e => e.ToppingId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Side>(entity =>
+        {
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.Price).HasPrecision(10, 2);
+        });
+
+        modelBuilder.Entity<MenuItemSide>(entity =>
+        {
+            entity.HasKey(e => new { e.MenuItemId, e.SideId });
+
+            entity.HasOne(e => e.MenuItem)
+                .WithMany(m => m.MenuItemSides)
+                .HasForeignKey(e => e.MenuItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Side)
+                .WithMany(s => s.MenuItemSides)
+                .HasForeignKey(e => e.SideId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
