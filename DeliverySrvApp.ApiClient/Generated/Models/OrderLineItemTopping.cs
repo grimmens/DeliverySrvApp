@@ -22,6 +22,14 @@ namespace DeliverySrvApp.ApiClient.Models
         public int? OrderLineItemId { get; set; }
         /// <summary>The price property</summary>
         public double? Price { get; set; }
+        /// <summary>The topping property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::DeliverySrvApp.ApiClient.Models.Topping? Topping { get; set; }
+#nullable restore
+#else
+        public global::DeliverySrvApp.ApiClient.Models.Topping Topping { get; set; }
+#endif
         /// <summary>The toppingId property</summary>
         public int? ToppingId { get; set; }
         /// <summary>
@@ -53,6 +61,7 @@ namespace DeliverySrvApp.ApiClient.Models
                 { "isExtra", n => { IsExtra = n.GetBoolValue(); } },
                 { "orderLineItemId", n => { OrderLineItemId = n.GetIntValue(); } },
                 { "price", n => { Price = n.GetDoubleValue(); } },
+                { "topping", n => { Topping = n.GetObjectValue<global::DeliverySrvApp.ApiClient.Models.Topping>(global::DeliverySrvApp.ApiClient.Models.Topping.CreateFromDiscriminatorValue); } },
                 { "toppingId", n => { ToppingId = n.GetIntValue(); } },
             };
         }
@@ -67,6 +76,7 @@ namespace DeliverySrvApp.ApiClient.Models
             writer.WriteBoolValue("isExtra", IsExtra);
             writer.WriteIntValue("orderLineItemId", OrderLineItemId);
             writer.WriteDoubleValue("price", Price);
+            writer.WriteObjectValue<global::DeliverySrvApp.ApiClient.Models.Topping>("topping", Topping);
             writer.WriteIntValue("toppingId", ToppingId);
             writer.WriteAdditionalData(AdditionalData);
         }

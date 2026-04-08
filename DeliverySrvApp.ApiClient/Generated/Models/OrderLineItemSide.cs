@@ -22,6 +22,14 @@ namespace DeliverySrvApp.ApiClient.Models
         public double? Price { get; set; }
         /// <summary>The quantity property</summary>
         public int? Quantity { get; set; }
+        /// <summary>The side property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::DeliverySrvApp.ApiClient.Models.Side? Side { get; set; }
+#nullable restore
+#else
+        public global::DeliverySrvApp.ApiClient.Models.Side Side { get; set; }
+#endif
         /// <summary>The sideId property</summary>
         public int? SideId { get; set; }
         /// <summary>
@@ -53,6 +61,7 @@ namespace DeliverySrvApp.ApiClient.Models
                 { "orderLineItemId", n => { OrderLineItemId = n.GetIntValue(); } },
                 { "price", n => { Price = n.GetDoubleValue(); } },
                 { "quantity", n => { Quantity = n.GetIntValue(); } },
+                { "side", n => { Side = n.GetObjectValue<global::DeliverySrvApp.ApiClient.Models.Side>(global::DeliverySrvApp.ApiClient.Models.Side.CreateFromDiscriminatorValue); } },
                 { "sideId", n => { SideId = n.GetIntValue(); } },
             };
         }
@@ -67,6 +76,7 @@ namespace DeliverySrvApp.ApiClient.Models
             writer.WriteIntValue("orderLineItemId", OrderLineItemId);
             writer.WriteDoubleValue("price", Price);
             writer.WriteIntValue("quantity", Quantity);
+            writer.WriteObjectValue<global::DeliverySrvApp.ApiClient.Models.Side>("side", Side);
             writer.WriteIntValue("sideId", SideId);
             writer.WriteAdditionalData(AdditionalData);
         }

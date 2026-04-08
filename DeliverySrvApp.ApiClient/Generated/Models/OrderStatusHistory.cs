@@ -36,6 +36,14 @@ namespace DeliverySrvApp.ApiClient.Models
 #endif
         /// <summary>The orderId property</summary>
         public int? OrderId { get; set; }
+        /// <summary>The orderStatus property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::DeliverySrvApp.ApiClient.Models.OrderStatus? OrderStatus { get; set; }
+#nullable restore
+#else
+        public global::DeliverySrvApp.ApiClient.Models.OrderStatus OrderStatus { get; set; }
+#endif
         /// <summary>The orderStatusId property</summary>
         public int? OrderStatusId { get; set; }
         /// <summary>
@@ -68,6 +76,7 @@ namespace DeliverySrvApp.ApiClient.Models
                 { "id", n => { Id = n.GetIntValue(); } },
                 { "notes", n => { Notes = n.GetStringValue(); } },
                 { "orderId", n => { OrderId = n.GetIntValue(); } },
+                { "orderStatus", n => { OrderStatus = n.GetObjectValue<global::DeliverySrvApp.ApiClient.Models.OrderStatus>(global::DeliverySrvApp.ApiClient.Models.OrderStatus.CreateFromDiscriminatorValue); } },
                 { "orderStatusId", n => { OrderStatusId = n.GetIntValue(); } },
             };
         }
@@ -83,6 +92,7 @@ namespace DeliverySrvApp.ApiClient.Models
             writer.WriteIntValue("id", Id);
             writer.WriteStringValue("notes", Notes);
             writer.WriteIntValue("orderId", OrderId);
+            writer.WriteObjectValue<global::DeliverySrvApp.ApiClient.Models.OrderStatus>("orderStatus", OrderStatus);
             writer.WriteIntValue("orderStatusId", OrderStatusId);
             writer.WriteAdditionalData(AdditionalData);
         }

@@ -104,41 +104,33 @@ export default function MenuItemsPage() {
         setPopupVisible(true);
     }, []);
 
-    const openEdit = useCallback(() => {
-        if (!selectedItem) {
-            notify('Please select a menu item first', 'warning', 2000);
-            return;
-        }
-        setEditingItem(selectedItem);
+    const openEdit = useCallback((item) => {
+        setEditingItem(item);
         setFormData({
-            name: selectedItem.name,
-            description: selectedItem.description || '',
-            basePrice: selectedItem.basePrice,
-            category: selectedItem.category || '',
-            isAvailable: selectedItem.isAvailable,
+            name: item.name,
+            description: item.description || '',
+            basePrice: item.basePrice,
+            category: item.category || '',
+            isAvailable: item.isAvailable,
         });
-        setVariations((selectedItem.variations || []).map((v) => ({ ...v, _key: v.id || `v-${Date.now()}-${Math.random()}` })));
-        setSelectedToppingIds((selectedItem.menuItemToppings || []).map(mt => mt.toppingId));
-        setSelectedSideIds((selectedItem.menuItemSides || []).map(ms => ms.sideId));
-        setSelectedAllergenIds((selectedItem.menuItemAllergens || []).map(ma => ma.allergenId));
+        setVariations((item.variations || []).map((v) => ({ ...v, _key: v.id || `v-${Date.now()}-${Math.random()}` })));
+        setSelectedToppingIds((item.menuItemToppings || []).map(mt => mt.toppingId));
+        setSelectedSideIds((item.menuItemSides || []).map(ms => ms.sideId));
+        setSelectedAllergenIds((item.menuItemAllergens || []).map(ma => ma.allergenId));
         setPopupVisible(true);
-    }, [selectedItem]);
+    }, []);
 
-    const handleDelete = useCallback(async () => {
-        if (!selectedItem) {
-            notify('Please select a menu item first', 'warning', 2000);
-            return;
-        }
-        if (!window.confirm(`Delete "${selectedItem.name}"?`)) return;
-        try {
-            await deleteMenuItem(selectedItem.id);
-            setSelectedItem(null);
-            await load();
-            notify('Menu item deleted', 'success', 2000);
-        } catch (err) {
-            notify('Failed to delete: ' + err.message, 'error', 3000);
-        }
-    }, [selectedItem, load]);
+    const onDelete = useCallback(async (e) => {
+        e.cancel = (async () => {
+            try {
+                await deleteMenuItem(e.data.id);
+                await load();
+            } catch (err) {
+                notify('Failed to delete: ' + err.message, 'error', 3000);
+                throw err;
+            }
+        })();
+    }, [load]);
 
     const handleSave = useCallback(async () => {
         const payload = {
@@ -167,10 +159,6 @@ export default function MenuItemsPage() {
         }
     }, [formData, variations, selectedToppingIds, selectedSideIds, selectedAllergenIds, editingItem, load]);
 
-    const onSelectionChanged = useCallback((e) => {
-        setSelectedItem(e.selectedRowsData[0] || null);
-    }, []);
-
     // Auto-collapse: when expanding a row, collapse the previously expanded one
     const onRowExpanding = useCallback((e) => {
         e.component.collapseAll(-1);
@@ -180,21 +168,6 @@ export default function MenuItemsPage() {
         <div>
             <h2>Menu Items</h2>
 
-            <Toolbar style={{ marginBottom: 12 }}>
-                <ToolbarItem location="before" widget="dxButton" options={{
-                    icon: 'add', text: 'New Item', type: 'default', stylingMode: 'contained',
-                    onClick: openCreate,
-                }} />
-                <ToolbarItem location="before" widget="dxButton" options={{
-                    icon: 'edit', text: 'Edit', stylingMode: 'outlined',
-                    onClick: openEdit,
-                }} />
-                <ToolbarItem location="before" widget="dxButton" options={{
-                    icon: 'trash', text: 'Delete', type: 'danger', stylingMode: 'outlined',
-                    onClick: handleDelete,
-                }} />
-            </Toolbar>
-
             <DataGrid
                 ref={gridRef}
                 dataSource={items}
@@ -203,12 +176,21 @@ export default function MenuItemsPage() {
                 columnAutoWidth
                 width="100%"
                 hoverStateEnabled
-                onSelectionChanged={onSelectionChanged}
                 onRowExpanding={onRowExpanding}
+                onRowRemoving={onDelete}
             >
                 <Paging defaultPageSize={20} />
                 <HeaderFilter visible />
                 <SearchPanel visible placeholder="Search menu items..." />
+                <Editing mode="row" allowDeleting />
+                <Column
+                    type="buttons"
+                    width={120}
+                    buttons={[
+                        { text: 'Edit', onClick: (e) => openEdit(e.row.data) },
+                        'delete',
+                    ]}
+                />
                 <Column dataField="name" caption="Name" />
                 <Column dataField="category" caption="Category">
                     <Lookup dataSource={categories} />
@@ -245,6 +227,18 @@ export default function MenuItemsPage() {
                 />
                 <MasterDetail enabled component={VariationsDetail} />
             </DataGrid>
+
+            <div style={{ marginTop: 10 }}>
+                <button
+                    onClick={openCreate}
+                    style={{
+                        padding: '8px 20px', background: '#337ab7', color: '#fff',
+                        border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 14,
+                    }}
+                >
+                    + Add Menu Item
+                </button>
+            </div>
 
             <Popup
                 visible={popupVisible}

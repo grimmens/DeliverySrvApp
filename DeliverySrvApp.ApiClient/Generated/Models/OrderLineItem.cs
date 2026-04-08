@@ -26,6 +26,14 @@ namespace DeliverySrvApp.ApiClient.Models
         public int? Id { get; set; }
         /// <summary>The lineTotal property</summary>
         public double? LineTotal { get; set; }
+        /// <summary>The menuItem property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::DeliverySrvApp.ApiClient.Models.MenuItem? MenuItem { get; set; }
+#nullable restore
+#else
+        public global::DeliverySrvApp.ApiClient.Models.MenuItem MenuItem { get; set; }
+#endif
         /// <summary>The menuItemId property</summary>
         public int? MenuItemId { get; set; }
         /// <summary>The menuItemVariationId property</summary>
@@ -96,6 +104,7 @@ namespace DeliverySrvApp.ApiClient.Models
                 { "discounts", n => { Discounts = n.GetCollectionOfObjectValues<global::DeliverySrvApp.ApiClient.Models.OrderLineItemDiscount>(global::DeliverySrvApp.ApiClient.Models.OrderLineItemDiscount.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "id", n => { Id = n.GetIntValue(); } },
                 { "lineTotal", n => { LineTotal = n.GetDoubleValue(); } },
+                { "menuItem", n => { MenuItem = n.GetObjectValue<global::DeliverySrvApp.ApiClient.Models.MenuItem>(global::DeliverySrvApp.ApiClient.Models.MenuItem.CreateFromDiscriminatorValue); } },
                 { "menuItemId", n => { MenuItemId = n.GetIntValue(); } },
                 { "menuItemVariationId", n => { MenuItemVariationId = n.GetIntValue(); } },
                 { "orderId", n => { OrderId = n.GetIntValue(); } },
@@ -117,6 +126,7 @@ namespace DeliverySrvApp.ApiClient.Models
             writer.WriteCollectionOfObjectValues<global::DeliverySrvApp.ApiClient.Models.OrderLineItemDiscount>("discounts", Discounts);
             writer.WriteIntValue("id", Id);
             writer.WriteDoubleValue("lineTotal", LineTotal);
+            writer.WriteObjectValue<global::DeliverySrvApp.ApiClient.Models.MenuItem>("menuItem", MenuItem);
             writer.WriteIntValue("menuItemId", MenuItemId);
             writer.WriteIntValue("menuItemVariationId", MenuItemVariationId);
             writer.WriteIntValue("orderId", OrderId);

@@ -26,6 +26,14 @@ namespace DeliverySrvApp.ApiClient.Models
 #else
         public string RequiredRole { get; set; }
 #endif
+        /// <summary>The toStatus property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public global::DeliverySrvApp.ApiClient.Models.OrderStatus? ToStatus { get; set; }
+#nullable restore
+#else
+        public global::DeliverySrvApp.ApiClient.Models.OrderStatus ToStatus { get; set; }
+#endif
         /// <summary>The toStatusId property</summary>
         public int? ToStatusId { get; set; }
         /// <summary>
@@ -56,6 +64,7 @@ namespace DeliverySrvApp.ApiClient.Models
                 { "fromStatusId", n => { FromStatusId = n.GetIntValue(); } },
                 { "id", n => { Id = n.GetIntValue(); } },
                 { "requiredRole", n => { RequiredRole = n.GetStringValue(); } },
+                { "toStatus", n => { ToStatus = n.GetObjectValue<global::DeliverySrvApp.ApiClient.Models.OrderStatus>(global::DeliverySrvApp.ApiClient.Models.OrderStatus.CreateFromDiscriminatorValue); } },
                 { "toStatusId", n => { ToStatusId = n.GetIntValue(); } },
             };
         }
@@ -69,6 +78,7 @@ namespace DeliverySrvApp.ApiClient.Models
             writer.WriteIntValue("fromStatusId", FromStatusId);
             writer.WriteIntValue("id", Id);
             writer.WriteStringValue("requiredRole", RequiredRole);
+            writer.WriteObjectValue<global::DeliverySrvApp.ApiClient.Models.OrderStatus>("toStatus", ToStatus);
             writer.WriteIntValue("toStatusId", ToStatusId);
             writer.WriteAdditionalData(AdditionalData);
         }
