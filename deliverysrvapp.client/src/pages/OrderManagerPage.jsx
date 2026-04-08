@@ -9,6 +9,12 @@ import DataGrid, {
     HeaderFilter,
     FilterRow,
 } from 'devextreme-react/data-grid';
+import { Popover } from 'devextreme-react/popover';
+import { TextBox } from 'devextreme-react/text-box';
+import { TextArea } from 'devextreme-react/text-area';
+import { SelectBox } from 'devextreme-react/select-box';
+import { NumberBox } from 'devextreme-react/number-box';
+import { Button } from 'devextreme-react/button';
 import notify from 'devextreme/ui/notify';
 import {
     getOrders,
@@ -16,9 +22,17 @@ import {
     getOrderStatuses,
     getStatusTransitions,
     deleteOrder,
+    updateOrder,
     updateOrderStatus,
+    assignOrder,
+    addLineItemDiscount,
+    getOrderHistory,
 } from '../api/orderApi';
+import { getUsers } from '../api/authApi';
 import { useAuth } from '../auth/AuthContext';
+
+const ORDER_TYPES = ['Delivery', 'Pickup', 'DineIn'];
+const DISCOUNT_TYPES = ['Fixed', 'Percentage'];
 
 function StatusBadge({ value, data }) {
     const color = data.currentStatusColor || '#888';
@@ -54,13 +68,26 @@ export default function OrderManagerPage() {
     const gridRef = useRef(null);
 
     const [orders, setOrders] = useState([]);
-    const [statuses, setStatuses] = useState([]); // eslint-disable-line no-unused-vars -- used by popovers (next step)
+    const [, setStatuses] = useState([]);
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [selectedOrderDetail, setSelectedOrderDetail] = useState(null);
     const [transitions, setTransitions] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [popoverTarget, setPopoverTarget] = useState(null); // eslint-disable-line no-unused-vars -- used by popovers (next step)
-    const [popoverType, setPopoverType] = useState(null); // eslint-disable-line no-unused-vars -- used by popovers (next step)
+    const [popoverType, setPopoverType] = useState(null);
+
+    // Edit form state
+    const [editForm, setEditForm] = useState({});
+    // Change status form state
+    const [statusForm, setStatusForm] = useState({ statusId: null, notes: '' });
+    // Mark filled form state
+    const [filledNotes, setFilledNotes] = useState('');
+    // Assign user form state
+    const [assignForm, setAssignForm] = useState({ userId: '', role: '' });
+    const [users, setUsers] = useState([]);
+    // Discount form state
+    const [discountForm, setDiscountForm] = useState({ lineItemId: null, discountType: 'Fixed', discountValue: 0, reason: '' });
+    // History data
+    const [historyData, setHistoryData] = useState([]);
 
     const loadOrders = useCallback(async () => {
         try {
@@ -131,7 +158,46 @@ export default function OrderManagerPage() {
         return true;
     }, [selectedOrder]);
 
-    const handleToolbarClick = useCallback((type, elementId) => {
+    const openPopover = useCallback((type) => {
+        // Pre-populate form data when opening popovers
+        if (type === 'edit-order' && selectedOrderDetail) {
+            setEditForm({
+                customerName: selectedOrderDetail.customerName || '',
+                customerPhone: selectedOrderDetail.customerPhone || '',
+                customerAddress: selectedOrderDetail.customerAddress || '',
+                notes: selectedOrderDetail.notes || '',
+                orderType: selectedOrderDetail.orderType || 'Delivery',
+                deliveryFee: selectedOrderDetail.deliveryFee ?? 0,
+                taxAmount: selectedOrderDetail.taxAmount ?? 0,
+            });
+        }
+        if (type === 'change-status') {
+            setStatusForm({ statusId: null, notes: '' });
+        }
+        if (type === 'mark-filled') {
+            setFilledNotes('');
+        }
+        if (type === 'assign-user') {
+            setAssignForm({ userId: '', role: '' });
+            getUsers().then(setUsers).catch(() => setUsers([]));
+        }
+        if (type === 'apply-discount') {
+            setDiscountForm({ lineItemId: null, discountType: 'Fixed', discountValue: 0, reason: '' });
+        }
+        if (type === 'history') {
+            setHistoryData([]);
+            if (selectedOrder) {
+                getOrderHistory(selectedOrder.id).then(setHistoryData).catch(() => setHistoryData([]));
+            }
+        }
+        setPopoverType(type);
+    }, [selectedOrderDetail, selectedOrder]);
+
+    const closePopover = useCallback(() => {
+        setPopoverType(null);
+    }, []);
+
+    const handleToolbarClick = useCallback((type) => {
         if (type === 'new-order') {
             navigate('/orders/new');
             return;
@@ -142,43 +208,108 @@ export default function OrderManagerPage() {
             return;
         }
         if (!requireSelected()) return;
-        setPopoverTarget('#' + elementId);
-        setPopoverType(type);
-    }, [navigate, loadOrders, loadOrderDetail, selectedOrder, requireSelected]);
+        openPopover(type);
+    }, [navigate, loadOrders, loadOrderDetail, selectedOrder, requireSelected, openPopover]);
 
-    const handleDeleteOrder = useCallback(async () => {
-        if (!requireSelected()) return;
-        if (!window.confirm(`Are you sure you want to delete Order #${selectedOrder.id}?`)) return;
+    const handleDeleteConfirm = useCallback(async () => {
         try {
             await deleteOrder(selectedOrder.id);
             notify('Order deleted', 'success', 2000);
+            closePopover();
             setSelectedOrder(null);
             setSelectedOrderDetail(null);
             await loadOrders();
         } catch (e) {
             notify('Failed to delete order: ' + e.message, 'error', 3000);
         }
-    }, [selectedOrder, requireSelected, loadOrders]);
+    }, [selectedOrder, loadOrders, closePopover]);
 
-    const handleMarkFilled = useCallback(async () => {
-        if (!requireSelected()) return;
-        // Find the "Ready" status transition
-        const readyTransition = transitions.find(
-            (t) => t.toStatus?.name?.toLowerCase() === 'ready'
-        );
-        if (!readyTransition) {
-            notify('Cannot mark as filled - no "Ready" transition available from current status', 'warning', 3000);
+    const handleEditSave = useCallback(async () => {
+        try {
+            await updateOrder(selectedOrder.id, editForm);
+            notify('Order updated', 'success', 2000);
+            closePopover();
+            await loadOrders();
+            await loadOrderDetail(selectedOrder.id);
+        } catch (e) {
+            notify('Failed to update order: ' + e.message, 'error', 3000);
+        }
+    }, [selectedOrder, editForm, loadOrders, loadOrderDetail, closePopover]);
+
+    const handleChangeStatus = useCallback(async () => {
+        if (!statusForm.statusId) {
+            notify('Please select a status', 'warning', 2000);
             return;
         }
         try {
-            await updateOrderStatus(selectedOrder.id, { statusId: readyTransition.toStatusId });
-            notify('Order marked as filled (Ready)', 'success', 2000);
+            await updateOrderStatus(selectedOrder.id, { statusId: statusForm.statusId, notes: statusForm.notes });
+            notify('Status updated', 'success', 2000);
+            closePopover();
             await loadOrders();
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
             notify('Failed to update status: ' + e.message, 'error', 3000);
         }
-    }, [selectedOrder, transitions, requireSelected, loadOrders, loadOrderDetail]);
+    }, [selectedOrder, statusForm, loadOrders, loadOrderDetail, closePopover]);
+
+    const handleMarkFilledConfirm = useCallback(async () => {
+        const readyTransition = transitions.find(
+            (t) => t.toStatus?.name?.toLowerCase() === 'ready'
+        );
+        if (!readyTransition) {
+            notify('No "Ready" transition available from current status', 'warning', 3000);
+            return;
+        }
+        try {
+            await updateOrderStatus(selectedOrder.id, { statusId: readyTransition.toStatusId, notes: filledNotes });
+            notify('Order marked as filled (Ready)', 'success', 2000);
+            closePopover();
+            await loadOrders();
+            await loadOrderDetail(selectedOrder.id);
+        } catch (e) {
+            notify('Failed to update status: ' + e.message, 'error', 3000);
+        }
+    }, [selectedOrder, transitions, filledNotes, loadOrders, loadOrderDetail, closePopover]);
+
+    const handleAssignUser = useCallback(async () => {
+        if (!assignForm.userId) {
+            notify('Please select a user', 'warning', 2000);
+            return;
+        }
+        try {
+            await assignOrder(selectedOrder.id, assignForm);
+            notify('User assigned', 'success', 2000);
+            closePopover();
+            await loadOrders();
+            await loadOrderDetail(selectedOrder.id);
+        } catch (e) {
+            notify('Failed to assign user: ' + e.message, 'error', 3000);
+        }
+    }, [selectedOrder, assignForm, loadOrders, loadOrderDetail, closePopover]);
+
+    const handleApplyDiscount = useCallback(async () => {
+        if (!discountForm.lineItemId) {
+            notify('Please select a line item', 'warning', 2000);
+            return;
+        }
+        if (!discountForm.discountValue || discountForm.discountValue <= 0) {
+            notify('Please enter a discount value', 'warning', 2000);
+            return;
+        }
+        try {
+            await addLineItemDiscount(selectedOrder.id, discountForm.lineItemId, {
+                discountType: discountForm.discountType,
+                discountValue: discountForm.discountValue,
+                reason: discountForm.reason,
+            });
+            notify('Discount applied', 'success', 2000);
+            closePopover();
+            await loadOrders();
+            await loadOrderDetail(selectedOrder.id);
+        } catch (e) {
+            notify('Failed to apply discount: ' + e.message, 'error', 3000);
+        }
+    }, [selectedOrder, discountForm, loadOrders, loadOrderDetail, closePopover]);
 
     // Build toolbar items
     const toolbarItems = [];
@@ -219,7 +350,7 @@ export default function OrderManagerPage() {
                 text: 'Delete Order',
                 type: 'danger',
                 elementAttr: { id: 'btn-delete-order' },
-                onClick: handleDeleteOrder,
+                onClick: () => handleToolbarClick('delete-order', 'btn-delete-order'),
             },
         });
     }
@@ -236,7 +367,7 @@ export default function OrderManagerPage() {
                 icon: 'check',
                 text: 'Mark as Filled',
                 elementAttr: { id: 'btn-mark-filled' },
-                onClick: handleMarkFilled,
+                onClick: () => handleToolbarClick('mark-filled', 'btn-mark-filled'),
             },
         });
         toolbarItems.push({
@@ -425,6 +556,190 @@ export default function OrderManagerPage() {
                     width={160}
                 />
             </DataGrid>
+
+            {/* Popovers */}
+            {/* Edit Order Popover */}
+            <Popover
+                target="#btn-edit-order"
+                visible={popoverType === 'edit-order'}
+                onHiding={closePopover}
+                shading={false}
+                showTitle={true}
+                title="Edit Order"
+                width={450}
+            >
+                <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <TextBox value={editForm.customerName} onValueChanged={(e) => setEditForm(f => ({ ...f, customerName: e.value }))} placeholder="Customer Name" label="Customer Name" labelMode="floating" />
+                    <TextBox value={editForm.customerPhone} onValueChanged={(e) => setEditForm(f => ({ ...f, customerPhone: e.value }))} placeholder="Phone" label="Phone" labelMode="floating" />
+                    <TextBox value={editForm.customerAddress} onValueChanged={(e) => setEditForm(f => ({ ...f, customerAddress: e.value }))} placeholder="Address" label="Address" labelMode="floating" />
+                    <TextArea value={editForm.notes} onValueChanged={(e) => setEditForm(f => ({ ...f, notes: e.value }))} placeholder="Notes" label="Notes" labelMode="floating" height={60} />
+                    <SelectBox items={ORDER_TYPES} value={editForm.orderType} onValueChanged={(e) => setEditForm(f => ({ ...f, orderType: e.value }))} label="Order Type" labelMode="floating" />
+                    <NumberBox value={editForm.deliveryFee} onValueChanged={(e) => setEditForm(f => ({ ...f, deliveryFee: e.value }))} label="Delivery Fee" labelMode="floating" format="$ #,##0.00" min={0} />
+                    <NumberBox value={editForm.taxAmount} onValueChanged={(e) => setEditForm(f => ({ ...f, taxAmount: e.value }))} label="Tax Amount" labelMode="floating" format="$ #,##0.00" min={0} />
+                    <Button text="Save Changes" type="success" stylingMode="contained" onClick={handleEditSave} />
+                </div>
+            </Popover>
+
+            {/* Delete Order Popover */}
+            <Popover
+                target="#btn-delete-order"
+                visible={popoverType === 'delete-order'}
+                onHiding={closePopover}
+                shading={false}
+                showTitle={true}
+                title="Delete Order"
+                width={300}
+            >
+                <div style={{ padding: 12 }}>
+                    <p style={{ margin: '0 0 12px' }}>
+                        Are you sure you want to delete Order #{selectedOrder?.id}? This will cancel the order.
+                    </p>
+                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        <Button text="Cancel" stylingMode="outlined" onClick={closePopover} />
+                        <Button text="Delete" type="danger" stylingMode="contained" onClick={handleDeleteConfirm} />
+                    </div>
+                </div>
+            </Popover>
+
+            {/* Change Status Popover */}
+            <Popover
+                target="#btn-change-status"
+                visible={popoverType === 'change-status'}
+                onHiding={closePopover}
+                shading={false}
+                showTitle={true}
+                title="Change Status"
+                width={350}
+            >
+                <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <SelectBox
+                        items={transitions}
+                        displayExpr={(item) => item?.toStatus?.name || ''}
+                        valueExpr="toStatusId"
+                        value={statusForm.statusId}
+                        onValueChanged={(e) => setStatusForm(f => ({ ...f, statusId: e.value }))}
+                        label="New Status"
+                        labelMode="floating"
+                        placeholder="Select status..."
+                    />
+                    <TextBox value={statusForm.notes} onValueChanged={(e) => setStatusForm(f => ({ ...f, notes: e.value }))} label="Notes (optional)" labelMode="floating" />
+                    <Button text="Update Status" type="default" stylingMode="contained" onClick={handleChangeStatus} />
+                </div>
+            </Popover>
+
+            {/* Mark as Filled Popover */}
+            <Popover
+                target="#btn-mark-filled"
+                visible={popoverType === 'mark-filled'}
+                onHiding={closePopover}
+                shading={false}
+                showTitle={true}
+                title="Mark as Filled"
+                width={300}
+            >
+                <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <p style={{ margin: 0 }}>Mark Order #{selectedOrder?.id} as Ready/Filled?</p>
+                    <TextBox value={filledNotes} onValueChanged={(e) => setFilledNotes(e.value)} label="Notes (optional)" labelMode="floating" />
+                    <Button text="Mark as Filled" type="success" stylingMode="contained" onClick={handleMarkFilledConfirm} />
+                </div>
+            </Popover>
+
+            {/* Assign User Popover */}
+            <Popover
+                target="#btn-assign-user"
+                visible={popoverType === 'assign-user'}
+                onHiding={closePopover}
+                shading={false}
+                showTitle={true}
+                title="Assign User"
+                width={400}
+            >
+                <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <SelectBox
+                        items={users}
+                        displayExpr="email"
+                        valueExpr="id"
+                        value={assignForm.userId}
+                        onValueChanged={(e) => setAssignForm(f => ({ ...f, userId: e.value }))}
+                        label="User"
+                        labelMode="floating"
+                        placeholder="Select user..."
+                        searchEnabled={true}
+                    />
+                    <TextBox value={assignForm.role} onValueChanged={(e) => setAssignForm(f => ({ ...f, role: e.value }))} label="Role" labelMode="floating" placeholder="e.g. Driver, Cashier" />
+                    <Button text="Assign" type="default" stylingMode="contained" onClick={handleAssignUser} />
+                </div>
+            </Popover>
+
+            {/* Apply Discount Popover */}
+            <Popover
+                target="#btn-apply-discount"
+                visible={popoverType === 'apply-discount'}
+                onHiding={closePopover}
+                shading={false}
+                showTitle={true}
+                title="Apply Discount"
+                width={400}
+            >
+                <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <SelectBox
+                        items={selectedOrderDetail?.lineItems || []}
+                        displayExpr={(item) => item ? `${item.menuItem?.name || 'Item'} (Qty: ${item.quantity})` : ''}
+                        valueExpr="id"
+                        value={discountForm.lineItemId}
+                        onValueChanged={(e) => setDiscountForm(f => ({ ...f, lineItemId: e.value }))}
+                        label="Line Item"
+                        labelMode="floating"
+                        placeholder="Select line item..."
+                    />
+                    <SelectBox
+                        items={DISCOUNT_TYPES}
+                        value={discountForm.discountType}
+                        onValueChanged={(e) => setDiscountForm(f => ({ ...f, discountType: e.value }))}
+                        label="Discount Type"
+                        labelMode="floating"
+                    />
+                    <NumberBox
+                        value={discountForm.discountValue}
+                        onValueChanged={(e) => setDiscountForm(f => ({ ...f, discountValue: e.value }))}
+                        label="Discount Value"
+                        labelMode="floating"
+                        min={0}
+                        format={discountForm.discountType === 'Percentage' ? "#0'%'" : '$ #,##0.00'}
+                    />
+                    <TextBox value={discountForm.reason} onValueChanged={(e) => setDiscountForm(f => ({ ...f, reason: e.value }))} label="Reason" labelMode="floating" />
+                    <Button text="Apply" type="default" stylingMode="contained" onClick={handleApplyDiscount} />
+                </div>
+            </Popover>
+
+            {/* History Popover */}
+            <Popover
+                target="#btn-history"
+                visible={popoverType === 'history'}
+                onHiding={closePopover}
+                shading={false}
+                showTitle={true}
+                title={`Order #${selectedOrder?.id} - Audit History`}
+                width={500}
+                height={400}
+            >
+                <div style={{ padding: 12, maxHeight: 340, overflowY: 'auto' }}>
+                    {historyData.length === 0 ? (
+                        <p style={{ color: '#888', margin: 0 }}>No audit history found.</p>
+                    ) : (
+                        historyData.map((entry, i) => (
+                            <div key={i} style={{ padding: '8px 0', borderBottom: i < historyData.length - 1 ? '1px solid #eee' : 'none' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <strong>{entry.action}</strong>
+                                    <span style={{ fontSize: 12, color: '#888' }}>{new Date(entry.createdAt).toLocaleString()}</span>
+                                </div>
+                                {entry.details && <div style={{ fontSize: 13, color: '#555', marginTop: 2 }}>{entry.details}</div>}
+                                {entry.performedByUserId && <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>By: {entry.performedByUserId}</div>}
+                            </div>
+                        ))
+                    )}
+                </div>
+            </Popover>
 
             {/* Detail Panel */}
             {selectedOrderDetail && (
