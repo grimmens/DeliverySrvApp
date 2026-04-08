@@ -364,3 +364,6 @@ FodyWeavers.xsd
 
 # Generated OpenAPI docs
 deliverysrvapp.client/swagger/
+# Generated OpenAPI/Swagger documents
+DeliverySrvApp.ApiClient/swagger/
+deliverysrvapp.client/swagger/

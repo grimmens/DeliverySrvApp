@@ -9,7 +9,7 @@
     <SpaProxyLaunchCommand>npm run dev</SpaProxyLaunchCommand>
     <SpaProxyServerUrl>https://localhost:51872</SpaProxyServerUrl>
     <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
-    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../deliverysrvapp.client/swagger</OpenApiDocumentsDirectory>
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../DeliverySrvApp.ApiClient/swagger</OpenApiDocumentsDirectory>
   </PropertyGroup>
 
   <ItemGroup>

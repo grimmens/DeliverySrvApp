@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Kiota.Bundle" Version="1.22.1" />
+  </ItemGroup>
+
+  <Target Name="GenerateKiotaClient" BeforeTargets="CoreCompile" Inputs="swagger/**/*.json" Outputs="Generated/**/*.cs">
+    <Exec Command="kiota generate -l CSharp -d $(MSBuildProjectDirectory)/swagger/DeliverySrvApp.Server.json -c DeliveryApiClient -n DeliverySrvApp.ApiClient -o $(MSBuildProjectDirectory)/Generated --clean-output" />
+  </Target>
+
+</Project>
