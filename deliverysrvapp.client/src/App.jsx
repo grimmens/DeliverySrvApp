@@ -11,10 +11,7 @@ import AllergensPage from './pages/AllergensPage';
 import OrdersPage from './pages/OrdersPage';
 import OrderDetailPage from './pages/OrderDetailPage';
 import NewOrderPage from './pages/NewOrderPage';
-
-function UsersPage() {
-    return <div><h2>Users</h2><p>Users management coming soon.</p></div>;
-}
+import UsersPage from './pages/UsersPage';
 
 function RolesPage() {
     return <div><h2>Roles &amp; Permissions</h2><p>Roles management coming soon.</p></div>;
