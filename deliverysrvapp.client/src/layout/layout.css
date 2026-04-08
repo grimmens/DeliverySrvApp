@@ -1,0 +1,31 @@
+/* Responsive sidebar styles */
+
+/* Show hamburger on small screens */
+@media (max-width: 767px) {
+    .sidebar-hamburger {
+        display: block !important;
+    }
+
+    .sidebar {
+        position: fixed !important;
+        left: 0;
+        top: 0;
+        z-index: 1050;
+        transition: transform 0.2s ease;
+    }
+
+    .sidebar-collapsed {
+        transform: translateX(-100%);
+    }
+}
+
+/* Hide hamburger and overlay on large screens */
+@media (min-width: 768px) {
+    .sidebar-hamburger {
+        display: none !important;
+    }
+
+    .sidebar-overlay {
+        display: none !important;
+    }
+}
