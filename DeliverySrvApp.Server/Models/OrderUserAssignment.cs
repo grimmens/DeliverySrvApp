@@ -1,0 +1,11 @@
+namespace DeliverySrvApp.Server.Models;
+
+public class OrderUserAssignment
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public string UserId { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
+}
