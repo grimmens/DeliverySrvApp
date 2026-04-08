@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import 'devextreme/dist/css/dx.light.css';
 import './App.css';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import LoginPage from './pages/LoginPage';
+import SignUpPage from './pages/SignUpPage';
 import MainLayout from './layout/MainLayout';
 import MenuItemsPage from './pages/MenuItemsPage';
 import ToppingsPage from './pages/ToppingsPage';
@@ -30,11 +32,14 @@ function ProtectedRoute({ permission, children }) {
 
 function AppRoutes() {
     const { isAuthenticated, loading } = useAuth();
+    const [showSignUp, setShowSignUp] = useState(false);
 
     if (loading) return null;
 
     if (!isAuthenticated) {
-        return <LoginPage />;
+        return showSignUp
+            ? <SignUpPage onSwitchToLogin={() => setShowSignUp(false)} />
+            : <LoginPage onSwitchToSignUp={() => setShowSignUp(true)} />;
     }
 
     return (

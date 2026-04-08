@@ -5,6 +5,10 @@ export const login = (email, password) => request(`${API}/auth/login`, {
     method: 'POST',
     body: JSON.stringify({ email, password }),
 });
+export const register = (data) => request(`${API}/auth/register`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+});
 export const logout = () => request(`${API}/auth/logout`, { method: 'POST' });
 export const getCurrentUser = () => request(`${API}/auth/me`);
 

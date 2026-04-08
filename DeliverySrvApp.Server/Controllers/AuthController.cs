@@ -12,6 +12,14 @@ public class LoginRequest
     public string Password { get; set; } = string.Empty;
 }
 
+public class RegisterRequest
+{
+    public string Email { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+}
+
 public class UserInfoResponse
 {
     public string Id { get; set; } = string.Empty;
@@ -28,6 +36,34 @@ public class AuthController(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager) : ControllerBase
 {
+    [HttpPost("register")]
+    [ProducesResponseType(typeof(UserInfoResponse), 200)]
+    [ProducesResponseType(400)]
+    public async Task<ActionResult<UserInfoResponse>> Register([FromBody] RegisterRequest request)
+    {
+        var existing = await userManager.FindByEmailAsync(request.Email);
+        if (existing != null)
+            return BadRequest(new { message = "An account with this email already exists." });
+
+        var user = new ApplicationUser
+        {
+            UserName = request.Email,
+            Email = request.Email,
+            FirstName = request.FirstName,
+            LastName = request.LastName,
+        };
+
+        var result = await userManager.CreateAsync(user, request.Password);
+        if (!result.Succeeded)
+        {
+            var errors = string.Join(" ", result.Errors.Select(e => e.Description));
+            return BadRequest(new { message = errors });
+        }
+
+        await signInManager.SignInAsync(user, isPersistent: true);
+        return Ok(await BuildUserInfo(user));
+    }
+
     [HttpPost("login")]
     [ProducesResponseType(typeof(UserInfoResponse), 200)]
     [ProducesResponseType(401)]

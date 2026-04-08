@@ -81,6 +81,8 @@ namespace DeliverySrvApp.Server
 
             using (var scope = app.Services.CreateScope())
             {
+                var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                await dbContext.Database.MigrateAsync();
                 await DbSeeder.SeedAsync(scope.ServiceProvider);
             }
 

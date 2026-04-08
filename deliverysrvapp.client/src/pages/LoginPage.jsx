@@ -3,7 +3,7 @@ import TextBox from 'devextreme-react/text-box';
 import Button from 'devextreme-react/button';
 import { useAuth } from '../auth/AuthContext';
 
-export default function LoginPage() {
+export default function LoginPage({ onSwitchToSignUp }) {
     const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -105,6 +105,21 @@ export default function LoginPage() {
                     onClick={handleSubmit}
                     disabled={loading}
                 />
+
+                <p style={{
+                    textAlign: 'center',
+                    marginTop: 20,
+                    marginBottom: 0,
+                    fontSize: 13,
+                    color: '#888',
+                }}>
+                    Don&apos;t have an account?{' '}
+                    <a
+                        href="#"
+                        onClick={(e) => { e.preventDefault(); onSwitchToSignUp(); }}
+                        style={{ color: '#1976d2', textDecoration: 'none' }}
+                    >Sign up</a>
+                </p>
             </div>
         </div>
     );

@@ -16,6 +16,7 @@ public static class DbSeeder
         await SeedOrderStatusesAsync(dbContext);
         await SeedOrderStatusTransitionsAsync(dbContext);
         await SeedAdminUserAsync(userManager);
+        await DemoDataSeeder.SeedDemoData(dbContext);
     }
 
     private static async Task SeedRolesAsync(RoleManager<IdentityRole> roleManager)

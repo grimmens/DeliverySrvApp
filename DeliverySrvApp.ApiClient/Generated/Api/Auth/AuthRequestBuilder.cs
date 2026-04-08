@@ -3,6 +3,7 @@
 using DeliverySrvApp.ApiClient.Api.Auth.Login;
 using DeliverySrvApp.ApiClient.Api.Auth.Logout;
 using DeliverySrvApp.ApiClient.Api.Auth.Me;
+using DeliverySrvApp.ApiClient.Api.Auth.Register;
 using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions;
 using System.Collections.Generic;
@@ -31,6 +32,11 @@ namespace DeliverySrvApp.ApiClient.Api.Auth
         public global::DeliverySrvApp.ApiClient.Api.Auth.Me.MeRequestBuilder Me
         {
             get => new global::DeliverySrvApp.ApiClient.Api.Auth.Me.MeRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The register property</summary>
+        public global::DeliverySrvApp.ApiClient.Api.Auth.Register.RegisterRequestBuilder Register
+        {
+            get => new global::DeliverySrvApp.ApiClient.Api.Auth.Register.RegisterRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::DeliverySrvApp.ApiClient.Api.Auth.AuthRequestBuilder"/> and sets the default values.
