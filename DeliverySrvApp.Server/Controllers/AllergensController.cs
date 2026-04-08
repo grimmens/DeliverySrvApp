@@ -1,5 +1,7 @@
+using DeliverySrvApp.Server.Auth;
 using DeliverySrvApp.Server.Data;
 using DeliverySrvApp.Server.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,12 +12,14 @@ namespace DeliverySrvApp.Server.Controllers;
 public class AllergensController(ApplicationDbContext db) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = Permissions.Allergens.View)]
     public async Task<ActionResult<List<Allergen>>> GetAll()
     {
         return await db.Allergens.OrderBy(a => a.Name).ToListAsync();
     }
 
     [HttpGet("{id}")]
+    [Authorize(Policy = Permissions.Allergens.View)]
     public async Task<ActionResult<Allergen>> Get(int id)
     {
         var allergen = await db.Allergens.FindAsync(id);
@@ -24,6 +28,7 @@ public class AllergensController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Permissions.Allergens.Create)]
     public async Task<ActionResult<Allergen>> Create(CreateAllergenRequest request)
     {
         var allergen = new Allergen
@@ -39,6 +44,7 @@ public class AllergensController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Policy = Permissions.Allergens.Edit)]
     public async Task<IActionResult> Update(int id, CreateAllergenRequest request)
     {
         var allergen = await db.Allergens.FindAsync(id);
@@ -52,6 +58,7 @@ public class AllergensController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = Permissions.Allergens.Delete)]
     public async Task<IActionResult> Delete(int id)
     {
         var allergen = await db.Allergens.FindAsync(id);

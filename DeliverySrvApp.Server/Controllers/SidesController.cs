@@ -1,5 +1,7 @@
+using DeliverySrvApp.Server.Auth;
 using DeliverySrvApp.Server.Data;
 using DeliverySrvApp.Server.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,12 +12,14 @@ namespace DeliverySrvApp.Server.Controllers;
 public class SidesController(ApplicationDbContext db) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = Permissions.Sides.View)]
     public async Task<ActionResult<List<Side>>> GetAll()
     {
         return await db.Sides.OrderBy(s => s.Name).ToListAsync();
     }
 
     [HttpGet("{id}")]
+    [Authorize(Policy = Permissions.Sides.View)]
     public async Task<ActionResult<Side>> Get(int id)
     {
         var side = await db.Sides.FindAsync(id);
@@ -24,6 +28,7 @@ public class SidesController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Permissions.Sides.Create)]
     public async Task<ActionResult<Side>> Create(CreateSideRequest request)
     {
         var side = new Side
@@ -41,6 +46,7 @@ public class SidesController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Policy = Permissions.Sides.Edit)]
     public async Task<IActionResult> Update(int id, CreateSideRequest request)
     {
         var side = await db.Sides.FindAsync(id);
@@ -56,6 +62,7 @@ public class SidesController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = Permissions.Sides.Delete)]
     public async Task<IActionResult> Delete(int id)
     {
         var side = await db.Sides.FindAsync(id);

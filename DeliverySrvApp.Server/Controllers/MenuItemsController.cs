@@ -1,5 +1,7 @@
+using DeliverySrvApp.Server.Auth;
 using DeliverySrvApp.Server.Data;
 using DeliverySrvApp.Server.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +12,7 @@ namespace DeliverySrvApp.Server.Controllers;
 public class MenuItemsController(ApplicationDbContext db) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = Permissions.MenuItems.View)]
     public async Task<ActionResult<List<MenuItem>>> GetAll()
     {
         return await db.MenuItems
@@ -22,6 +25,7 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [Authorize(Policy = Permissions.MenuItems.View)]
     public async Task<ActionResult<MenuItem>> Get(int id)
     {
         var item = await db.MenuItems
@@ -36,6 +40,7 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Permissions.MenuItems.Create)]
     public async Task<ActionResult<MenuItem>> Create(CreateMenuItemRequest request)
     {
         var item = new MenuItem
@@ -96,6 +101,7 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Policy = Permissions.MenuItems.Edit)]
     public async Task<IActionResult> Update(int id, UpdateMenuItemRequest request)
     {
         var item = await db.MenuItems
@@ -173,6 +179,7 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = Permissions.MenuItems.Delete)]
     public async Task<IActionResult> Delete(int id)
     {
         var item = await db.MenuItems.FindAsync(id);
