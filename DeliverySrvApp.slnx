@@ -4,5 +4,6 @@
     <Build />
     <Deploy />
   </Project>
+  <Project Path="DeliverySrvApp.IntegrationTests/DeliverySrvApp.IntegrationTests.csproj" />
   <Project Path="DeliverySrvApp.Server/DeliverySrvApp.Server.csproj" />
 </Solution>

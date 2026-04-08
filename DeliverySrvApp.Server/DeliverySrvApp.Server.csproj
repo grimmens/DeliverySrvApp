@@ -4,6 +4,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <InternalsVisibleTo>DeliverySrvApp.IntegrationTests</InternalsVisibleTo>
     <UserSecretsId>aspnet-DeliverySrvApp.Server-2f998cde-e06d-4dbe-bd76-215aacd50505</UserSecretsId>
     <SpaRoot>..\deliverysrvapp.client</SpaRoot>
     <SpaProxyLaunchCommand>npm run dev</SpaProxyLaunchCommand>
