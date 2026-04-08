@@ -14,6 +14,19 @@ import NewOrderPage from './pages/NewOrderPage';
 import UsersPage from './pages/UsersPage';
 import RolesPermissionsPage from './pages/RolesPermissionsPage';
 
+function ProtectedRoute({ permission, children }) {
+    const { hasPermission } = useAuth();
+    if (!hasPermission(permission)) {
+        return (
+            <div style={{ padding: 40, textAlign: 'center' }}>
+                <h2>Access Denied</h2>
+                <p>You do not have permission to view this page.</p>
+            </div>
+        );
+    }
+    return children;
+}
+
 function AppRoutes() {
     const { isAuthenticated, loading } = useAuth();
 
@@ -27,15 +40,15 @@ function AppRoutes() {
         <MainLayout>
             <Routes>
                 <Route path="/" element={<Navigate to="/orders" replace />} />
-                <Route path="/orders" element={<OrdersPage />} />
-                <Route path="/orders/new" element={<NewOrderPage />} />
-                <Route path="/orders/:id" element={<OrderDetailPage />} />
-                <Route path="/menu-items" element={<MenuItemsPage />} />
-                <Route path="/toppings" element={<ToppingsPage />} />
-                <Route path="/sides" element={<SidesPage />} />
-                <Route path="/allergens" element={<AllergensPage />} />
-                <Route path="/users" element={<UsersPage />} />
-                <Route path="/roles" element={<RolesPermissionsPage />} />
+                <Route path="/orders" element={<ProtectedRoute permission="Orders.View"><OrdersPage /></ProtectedRoute>} />
+                <Route path="/orders/new" element={<ProtectedRoute permission="Orders.Create"><NewOrderPage /></ProtectedRoute>} />
+                <Route path="/orders/:id" element={<ProtectedRoute permission="Orders.View"><OrderDetailPage /></ProtectedRoute>} />
+                <Route path="/menu-items" element={<ProtectedRoute permission="MenuItems.View"><MenuItemsPage /></ProtectedRoute>} />
+                <Route path="/toppings" element={<ProtectedRoute permission="Toppings.View"><ToppingsPage /></ProtectedRoute>} />
+                <Route path="/sides" element={<ProtectedRoute permission="Sides.View"><SidesPage /></ProtectedRoute>} />
+                <Route path="/allergens" element={<ProtectedRoute permission="Allergens.View"><AllergensPage /></ProtectedRoute>} />
+                <Route path="/users" element={<ProtectedRoute permission="Users.View"><UsersPage /></ProtectedRoute>} />
+                <Route path="/roles" element={<ProtectedRoute permission="Users.ManageRoles"><RolesPermissionsPage /></ProtectedRoute>} />
             </Routes>
         </MainLayout>
     );
