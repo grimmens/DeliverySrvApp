@@ -23,13 +23,22 @@ public class DeliveryApiFactory : WebApplicationFactory<DeliverySrvApp.Server.Pr
 
         builder.ConfigureServices(services =>
         {
-            // Remove the existing ApplicationDbContext registration
-            var descriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(DbContextOptions<ApplicationDbContext>));
-            if (descriptor != null)
+            // Remove all DbContext and EF provider registrations to avoid dual-provider conflict
+            var descriptorsToRemove = services
+                .Where(d => d.ServiceType == typeof(DbContextOptions<ApplicationDbContext>)
+                          || d.ServiceType == typeof(DbContextOptions)
+                          || d.ServiceType.FullName?.Contains("EntityFrameworkCore") == true)
+                .ToList();
+            foreach (var descriptor in descriptorsToRemove)
                 services.Remove(descriptor);
 
-            // Add SQLite in-memory database
+            // Also remove the ApplicationDbContext registration itself
+            var dbContextDescriptor = services.SingleOrDefault(
+                d => d.ServiceType == typeof(ApplicationDbContext));
+            if (dbContextDescriptor != null)
+                services.Remove(dbContextDescriptor);
+
+            // Re-add with SQLite in-memory database
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlite(_connection));
 
