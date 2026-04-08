@@ -14,4 +14,5 @@ public class MenuItem
     public List<MenuItemVariation> Variations { get; set; } = [];
     public List<MenuItemTopping> MenuItemToppings { get; set; } = [];
     public List<MenuItemSide> MenuItemSides { get; set; } = [];
+    public List<MenuItemAllergen> MenuItemAllergens { get; set; } = [];
 }

@@ -16,6 +16,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<MenuItemTopping> MenuItemToppings => Set<MenuItemTopping>();
     public DbSet<Side> Sides => Set<Side>();
     public DbSet<MenuItemSide> MenuItemSides => Set<MenuItemSide>();
+    public DbSet<Allergen> Allergens => Set<Allergen>();
+    public DbSet<MenuItemAllergen> MenuItemAllergens => Set<MenuItemAllergen>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -80,6 +82,27 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(e => e.Side)
                 .WithMany(s => s.MenuItemSides)
                 .HasForeignKey(e => e.SideId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Allergen>(entity =>
+        {
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.Icon).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<MenuItemAllergen>(entity =>
+        {
+            entity.HasKey(e => new { e.MenuItemId, e.AllergenId });
+
+            entity.HasOne(e => e.MenuItem)
+                .WithMany(m => m.MenuItemAllergens)
+                .HasForeignKey(e => e.MenuItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Allergen)
+                .WithMany(a => a.MenuItemAllergens)
+                .HasForeignKey(e => e.AllergenId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
