@@ -7,6 +7,7 @@ public class OrderStatusHistory
     public Order Order { get; set; } = null!;
     public int OrderStatusId { get; set; }
     public OrderStatus OrderStatus { get; set; } = null!;
+    // FK to ApplicationUser.Id (AspNetUsers)
     public string? ChangedByUserId { get; set; }
     public string? Notes { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
