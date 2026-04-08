@@ -26,11 +26,11 @@ import {
     updateOrderStatus,
     assignOrder,
     addLineItemDiscount,
-    getOrderHistory,
 } from '../api/orderApi';
 import { getUsers } from '../api/authApi';
 import { useAuth } from '../auth/AuthContext';
-import { InvoicePreview, generateInvoicePdf } from '../components/InvoicePdf';
+import { InvoicePreview } from '../components/InvoicePdf';
+import OrderHistoryPanel from '../components/OrderHistoryPanel';
 
 const ORDER_TYPES = ['Delivery', 'Pickup', 'DineIn'];
 const DISCOUNT_TYPES = ['Fixed', 'Percentage'];
@@ -87,8 +87,8 @@ export default function OrderManagerPage() {
     const [users, setUsers] = useState([]);
     // Discount form state
     const [discountForm, setDiscountForm] = useState({ lineItemId: null, discountType: 'Fixed', discountValue: 0, reason: '' });
-    // History data
-    const [historyData, setHistoryData] = useState([]);
+    // History panel state
+    const [historyVisible, setHistoryVisible] = useState(false);
     // Invoice preview state
     const [invoiceOrder, setInvoiceOrder] = useState(null);
 
@@ -188,10 +188,8 @@ export default function OrderManagerPage() {
             setDiscountForm({ lineItemId: null, discountType: 'Fixed', discountValue: 0, reason: '' });
         }
         if (type === 'history') {
-            setHistoryData([]);
-            if (selectedOrder) {
-                getOrderHistory(selectedOrder.id).then(setHistoryData).catch(() => setHistoryData([]));
-            }
+            setHistoryVisible(true);
+            return;
         }
         setPopoverType(type);
     }, [selectedOrderDetail, selectedOrder]);
@@ -721,34 +719,12 @@ export default function OrderManagerPage() {
                 </div>
             </Popover>
 
-            {/* History Popover */}
-            <Popover
-                target="#btn-history"
-                visible={popoverType === 'history'}
-                onHiding={closePopover}
-                shading={false}
-                showTitle={true}
-                title={`Order #${selectedOrder?.id} - Audit History`}
-                width={500}
-                height={400}
-            >
-                <div style={{ padding: 12, maxHeight: 340, overflowY: 'auto' }}>
-                    {historyData.length === 0 ? (
-                        <p style={{ color: '#888', margin: 0 }}>No audit history found.</p>
-                    ) : (
-                        historyData.map((entry, i) => (
-                            <div key={i} style={{ padding: '8px 0', borderBottom: i < historyData.length - 1 ? '1px solid #eee' : 'none' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <strong>{entry.action}</strong>
-                                    <span style={{ fontSize: 12, color: '#888' }}>{new Date(entry.createdAt).toLocaleString()}</span>
-                                </div>
-                                {entry.details && <div style={{ fontSize: 13, color: '#555', marginTop: 2 }}>{entry.details}</div>}
-                                {entry.performedByUserId && <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>By: {entry.performedByUserId}</div>}
-                            </div>
-                        ))
-                    )}
-                </div>
-            </Popover>
+            {/* Order History Panel */}
+            <OrderHistoryPanel
+                orderId={selectedOrder?.id}
+                visible={historyVisible}
+                onClose={() => setHistoryVisible(false)}
+            />
 
             {/* Invoice Preview Popup */}
             <InvoicePreview order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
