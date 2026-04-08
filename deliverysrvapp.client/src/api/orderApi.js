@@ -25,6 +25,14 @@ export const addLineItemDiscount = (orderId, lineItemId, data) => request(`${API
     method: 'POST',
     body: JSON.stringify(data),
 });
+export const updateOrder = (id, data) => request(`${API}/orders/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+});
+export const deleteOrder = (id) => request(`${API}/orders/${id}`, {
+    method: 'DELETE',
+});
+export const getOrderHistory = (id) => request(`${API}/orders/${id}/history`);
 
 // Order Statuses
 export const getOrderStatuses = () => request(`${API}/orders/statuses`);
