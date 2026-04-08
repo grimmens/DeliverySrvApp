@@ -42,3 +42,12 @@ Running the backend via `dotnet run` automatically launches the React dev server
 ## Solution File
 
 Uses the newer `.slnx` solution format (`DeliverySrvApp.slnx`).
+
+
+<!-- ORCHESTRATOR-HISTORY-HINT-START -->
+## Plan History
+This project has execution history from the orchestrator.
+Read the file `.orchestrator-history.json` in this directory for full plan history.
+It contains previous plan snapshots with step results that may help you understand context.
+Do NOT commit `.orchestrator-history.json` — it is a temporary file.
+<!-- ORCHESTRATOR-HISTORY-HINT-END -->
