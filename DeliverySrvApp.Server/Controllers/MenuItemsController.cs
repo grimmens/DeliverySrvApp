@@ -15,6 +15,8 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
         return await db.MenuItems
             .Include(m => m.Variations)
             .Include(m => m.MenuItemToppings).ThenInclude(mt => mt.Topping)
+            .Include(m => m.MenuItemSides).ThenInclude(ms => ms.Side)
+            .Include(m => m.MenuItemAllergens).ThenInclude(ma => ma.Allergen)
             .OrderBy(m => m.Category).ThenBy(m => m.Name)
             .ToListAsync();
     }
@@ -25,6 +27,8 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
         var item = await db.MenuItems
             .Include(m => m.Variations)
             .Include(m => m.MenuItemToppings).ThenInclude(mt => mt.Topping)
+            .Include(m => m.MenuItemSides).ThenInclude(ms => ms.Side)
+            .Include(m => m.MenuItemAllergens).ThenInclude(ma => ma.Allergen)
             .FirstOrDefaultAsync(m => m.Id == id);
 
         if (item is null) return NotFound();
@@ -61,6 +65,30 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
                 .ToList();
         }
 
+        if (request.SideIds is { Count: > 0 })
+        {
+            var validIds = await db.Sides
+                .Where(s => request.SideIds.Contains(s.Id))
+                .Select(s => s.Id)
+                .ToListAsync();
+
+            item.MenuItemSides = validIds
+                .Select(sid => new MenuItemSide { SideId = sid })
+                .ToList();
+        }
+
+        if (request.AllergenIds is { Count: > 0 })
+        {
+            var validIds = await db.Allergens
+                .Where(a => request.AllergenIds.Contains(a.Id))
+                .Select(a => a.Id)
+                .ToListAsync();
+
+            item.MenuItemAllergens = validIds
+                .Select(aid => new MenuItemAllergen { AllergenId = aid })
+                .ToList();
+        }
+
         db.MenuItems.Add(item);
         await db.SaveChangesAsync();
 
@@ -73,6 +101,8 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
         var item = await db.MenuItems
             .Include(m => m.Variations)
             .Include(m => m.MenuItemToppings)
+            .Include(m => m.MenuItemSides)
+            .Include(m => m.MenuItemAllergens)
             .FirstOrDefaultAsync(m => m.Id == id);
 
         if (item is null) return NotFound();
@@ -110,6 +140,34 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
                 .ToList();
         }
 
+        // Replace side associations
+        item.MenuItemSides.Clear();
+        if (request.SideIds is { Count: > 0 })
+        {
+            var validIds = await db.Sides
+                .Where(s => request.SideIds.Contains(s.Id))
+                .Select(s => s.Id)
+                .ToListAsync();
+
+            item.MenuItemSides = validIds
+                .Select(sid => new MenuItemSide { SideId = sid })
+                .ToList();
+        }
+
+        // Replace allergen associations
+        item.MenuItemAllergens.Clear();
+        if (request.AllergenIds is { Count: > 0 })
+        {
+            var validIds = await db.Allergens
+                .Where(a => request.AllergenIds.Contains(a.Id))
+                .Select(a => a.Id)
+                .ToListAsync();
+
+            item.MenuItemAllergens = validIds
+                .Select(aid => new MenuItemAllergen { AllergenId = aid })
+                .ToList();
+        }
+
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -136,6 +194,8 @@ public record CreateMenuItemRequest
     public bool IsAvailable { get; init; } = true;
     public List<VariationRequest>? Variations { get; init; }
     public List<int>? ToppingIds { get; init; }
+    public List<int>? SideIds { get; init; }
+    public List<int>? AllergenIds { get; init; }
 }
 
 public record UpdateMenuItemRequest
@@ -147,6 +207,8 @@ public record UpdateMenuItemRequest
     public bool IsAvailable { get; init; } = true;
     public List<VariationRequest>? Variations { get; init; }
     public List<int>? ToppingIds { get; init; }
+    public List<int>? SideIds { get; init; }
+    public List<int>? AllergenIds { get; init; }
 }
 
 public record VariationRequest
