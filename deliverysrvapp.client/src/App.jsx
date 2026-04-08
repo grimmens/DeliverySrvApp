@@ -40,7 +40,7 @@ function AppRoutes() {
     return (
         <MainLayout>
             <Routes>
-                <Route path="/" element={<Navigate to="/orders" replace />} />
+                <Route path="/" element={<Navigate to="/orders/manager" replace />} />
                 <Route path="/orders" element={<ProtectedRoute permission="Orders.View"><OrdersPage /></ProtectedRoute>} />
                 <Route path="/orders/new" element={<ProtectedRoute permission="Orders.Create"><NewOrderPage /></ProtectedRoute>} />
                 <Route path="/orders/manager" element={<ProtectedRoute permission="Orders.View"><OrderManagerPage /></ProtectedRoute>} />
