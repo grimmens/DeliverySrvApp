@@ -12,10 +12,7 @@ import OrdersPage from './pages/OrdersPage';
 import OrderDetailPage from './pages/OrderDetailPage';
 import NewOrderPage from './pages/NewOrderPage';
 import UsersPage from './pages/UsersPage';
-
-function RolesPage() {
-    return <div><h2>Roles &amp; Permissions</h2><p>Roles management coming soon.</p></div>;
-}
+import RolesPermissionsPage from './pages/RolesPermissionsPage';
 
 function AppRoutes() {
     const { isAuthenticated, loading } = useAuth();
@@ -38,7 +35,7 @@ function AppRoutes() {
                 <Route path="/sides" element={<SidesPage />} />
                 <Route path="/allergens" element={<AllergensPage />} />
                 <Route path="/users" element={<UsersPage />} />
-                <Route path="/roles" element={<RolesPage />} />
+                <Route path="/roles" element={<RolesPermissionsPage />} />
             </Routes>
         </MainLayout>
     );
