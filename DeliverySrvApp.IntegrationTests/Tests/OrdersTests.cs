@@ -847,4 +847,207 @@ public class OrdersTests : IClassFixture<DeliveryApiFactory>
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
+
+    // ========== Update Order Tests ==========
+
+    [Fact]
+    public async Task UpdateOrder_AsManager_ReturnsOk()
+    {
+        var adminClient = await CreateAdminClientAsync();
+        var menuItemId = await CreateMenuItemAsync(adminClient, basePrice: 10.00m);
+        var created = await CreateSimpleOrderAsync(adminClient, menuItemId);
+        var orderId = created.GetProperty("id").GetInt32();
+
+        var managerClient = await AuthHelper.CreateAndLoginUserAsync(
+            _factory, $"manager-order-edit-{Guid.NewGuid():N}@test.local", "Test123!", "Manager", "User", "Manager");
+
+        var response = await managerClient.PutAsJsonAsync($"/api/orders/{orderId}", new
+        {
+            CustomerName = "Updated Customer",
+            CustomerPhone = "+9999999999",
+            CustomerAddress = "999 Updated St",
+            OrderType = "Pickup",
+            DeliveryFee = 0m,
+            TaxAmount = 0m,
+            LineItems = new[]
+            {
+                new { MenuItemId = menuItemId, Quantity = 3 }
+            }
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var order = await response.Content.ReadFromJsonAsync<JsonElement>();
+        order.GetProperty("customerName").GetString().Should().Be("Updated Customer");
+        order.GetProperty("subTotal").GetDecimal().Should().Be(30.00m);
+    }
+
+    [Fact]
+    public async Task UpdateOrder_TerminalStatus_ReturnsBadRequest()
+    {
+        var client = await CreateAdminClientAsync();
+        var menuItemId = await CreateMenuItemAsync(client, basePrice: 10.00m);
+        var created = await CreateSimpleOrderAsync(client, menuItemId);
+        var orderId = created.GetProperty("id").GetInt32();
+        var statusMap = await GetStatusMapAsync(client);
+
+        // Advance to Completed: Pending → Confirmed → Preparing → Ready → Completed
+        foreach (var status in new[] { "Confirmed", "Preparing", "Ready", "Completed" })
+        {
+            var statusResponse = await client.PutAsJsonAsync($"/api/orders/{orderId}/status", new
+            {
+                StatusId = statusMap[status]
+            });
+            statusResponse.EnsureSuccessStatusCode();
+        }
+
+        // Try to edit a completed order
+        var response = await client.PutAsJsonAsync($"/api/orders/{orderId}", new
+        {
+            CustomerName = "Should Fail",
+            OrderType = "Pickup",
+            DeliveryFee = 0m,
+            TaxAmount = 0m,
+            LineItems = new[]
+            {
+                new { MenuItemId = menuItemId, Quantity = 1 }
+            }
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task UpdateOrder_AsDriver_ReturnsForbidden()
+    {
+        var adminClient = await CreateAdminClientAsync();
+        var menuItemId = await CreateMenuItemAsync(adminClient);
+        var created = await CreateSimpleOrderAsync(adminClient, menuItemId);
+        var orderId = created.GetProperty("id").GetInt32();
+
+        var driverClient = await AuthHelper.CreateAndLoginUserAsync(
+            _factory, $"driver-order-edit-{Guid.NewGuid():N}@test.local", "Test123!", "Driver", "User", "Driver");
+
+        var response = await driverClient.PutAsJsonAsync($"/api/orders/{orderId}", new
+        {
+            CustomerName = "Driver Edit",
+            OrderType = "Pickup",
+            DeliveryFee = 0m,
+            TaxAmount = 0m,
+            LineItems = new[]
+            {
+                new { MenuItemId = menuItemId, Quantity = 1 }
+            }
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task UpdateOrder_AsCashier_ReturnsOk()
+    {
+        var adminClient = await CreateAdminClientAsync();
+        var menuItemId = await CreateMenuItemAsync(adminClient, basePrice: 10.00m);
+        var created = await CreateSimpleOrderAsync(adminClient, menuItemId);
+        var orderId = created.GetProperty("id").GetInt32();
+
+        var cashierClient = await AuthHelper.CreateAndLoginUserAsync(
+            _factory, $"cashier-order-edit-{Guid.NewGuid():N}@test.local", "Test123!", "Cashier", "User", "Cashier");
+
+        var response = await cashierClient.PutAsJsonAsync($"/api/orders/{orderId}", new
+        {
+            CustomerName = "Cashier Edit",
+            OrderType = "Pickup",
+            DeliveryFee = 0m,
+            TaxAmount = 0m,
+            LineItems = new[]
+            {
+                new { MenuItemId = menuItemId, Quantity = 1 }
+            }
+        });
+
+        // Cashier has Orders.Edit permission, so this should succeed
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    // ========== Delete Order Tests ==========
+
+    [Fact]
+    public async Task DeleteOrder_PendingOrder_ReturnsNoContent()
+    {
+        var client = await CreateAdminClientAsync();
+        var menuItemId = await CreateMenuItemAsync(client);
+        var created = await CreateSimpleOrderAsync(client, menuItemId);
+        var orderId = created.GetProperty("id").GetInt32();
+
+        var response = await client.DeleteAsync($"/api/orders/{orderId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task DeleteOrder_PreparingOrder_ReturnsBadRequest()
+    {
+        var client = await CreateAdminClientAsync();
+        var menuItemId = await CreateMenuItemAsync(client);
+        var created = await CreateSimpleOrderAsync(client, menuItemId);
+        var orderId = created.GetProperty("id").GetInt32();
+        var statusMap = await GetStatusMapAsync(client);
+
+        // Advance to Preparing: Pending → Confirmed → Preparing
+        foreach (var status in new[] { "Confirmed", "Preparing" })
+        {
+            var statusResponse = await client.PutAsJsonAsync($"/api/orders/{orderId}/status", new
+            {
+                StatusId = statusMap[status]
+            });
+            statusResponse.EnsureSuccessStatusCode();
+        }
+
+        var response = await client.DeleteAsync($"/api/orders/{orderId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DeleteOrder_AsManager_ReturnsNoContent()
+    {
+        var adminClient = await CreateAdminClientAsync();
+        var menuItemId = await CreateMenuItemAsync(adminClient);
+        var created = await CreateSimpleOrderAsync(adminClient, menuItemId);
+        var orderId = created.GetProperty("id").GetInt32();
+
+        var managerClient = await AuthHelper.CreateAndLoginUserAsync(
+            _factory, $"manager-order-delete-{Guid.NewGuid():N}@test.local", "Test123!", "Manager", "User", "Manager");
+
+        var response = await managerClient.DeleteAsync($"/api/orders/{orderId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    // ========== Order History Tests ==========
+
+    [Fact]
+    public async Task GetOrderHistory_ReturnsAuditLogs()
+    {
+        var client = await CreateAdminClientAsync();
+        var menuItemId = await CreateMenuItemAsync(client);
+        var created = await CreateSimpleOrderAsync(client, menuItemId);
+        var orderId = created.GetProperty("id").GetInt32();
+        var statusMap = await GetStatusMapAsync(client);
+
+        // Change status to generate a second audit log
+        var statusResponse = await client.PutAsJsonAsync($"/api/orders/{orderId}/status", new
+        {
+            StatusId = statusMap["Confirmed"],
+            Notes = "Confirming order"
+        });
+        statusResponse.EnsureSuccessStatusCode();
+
+        var response = await client.GetAsync($"/api/orders/{orderId}/history");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var auditLogs = await response.Content.ReadFromJsonAsync<JsonElement>();
+        // At least 2 entries: Created + StatusChanged
+        auditLogs.GetArrayLength().Should().BeGreaterThanOrEqualTo(2);
+    }
 }
