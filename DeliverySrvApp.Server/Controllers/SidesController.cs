@@ -13,6 +13,9 @@ public class SidesController(ApplicationDbContext db) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.Sides.View)]
+    [ProducesResponseType(typeof(List<Side>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<Side>>> GetAll()
     {
         return await db.Sides.OrderBy(s => s.Name).ToListAsync();
@@ -20,6 +23,10 @@ public class SidesController(ApplicationDbContext db) : ControllerBase
 
     [HttpGet("{id}")]
     [Authorize(Policy = Permissions.Sides.View)]
+    [ProducesResponseType(typeof(Side), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<Side>> Get(int id)
     {
         var side = await db.Sides.FindAsync(id);
@@ -29,6 +36,10 @@ public class SidesController(ApplicationDbContext db) : ControllerBase
 
     [HttpPost]
     [Authorize(Policy = Permissions.Sides.Create)]
+    [ProducesResponseType(typeof(Side), 201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<Side>> Create(CreateSideRequest request)
     {
         var side = new Side
@@ -47,6 +58,10 @@ public class SidesController(ApplicationDbContext db) : ControllerBase
 
     [HttpPut("{id}")]
     [Authorize(Policy = Permissions.Sides.Edit)]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Update(int id, CreateSideRequest request)
     {
         var side = await db.Sides.FindAsync(id);
@@ -63,6 +78,10 @@ public class SidesController(ApplicationDbContext db) : ControllerBase
 
     [HttpDelete("{id}")]
     [Authorize(Policy = Permissions.Sides.Delete)]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Delete(int id)
     {
         var side = await db.Sides.FindAsync(id);

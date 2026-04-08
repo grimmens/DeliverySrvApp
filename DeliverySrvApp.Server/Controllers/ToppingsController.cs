@@ -13,6 +13,9 @@ public class ToppingsController(ApplicationDbContext db) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.Toppings.View)]
+    [ProducesResponseType(typeof(List<Topping>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<Topping>>> GetAll()
     {
         return await db.Toppings.OrderBy(t => t.Name).ToListAsync();
@@ -20,6 +23,10 @@ public class ToppingsController(ApplicationDbContext db) : ControllerBase
 
     [HttpGet("{id}")]
     [Authorize(Policy = Permissions.Toppings.View)]
+    [ProducesResponseType(typeof(Topping), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<Topping>> Get(int id)
     {
         var topping = await db.Toppings.FindAsync(id);
@@ -29,6 +36,10 @@ public class ToppingsController(ApplicationDbContext db) : ControllerBase
 
     [HttpPost]
     [Authorize(Policy = Permissions.Toppings.Create)]
+    [ProducesResponseType(typeof(Topping), 201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<Topping>> Create(CreateToppingRequest request)
     {
         var topping = new Topping
@@ -46,6 +57,10 @@ public class ToppingsController(ApplicationDbContext db) : ControllerBase
 
     [HttpPut("{id}")]
     [Authorize(Policy = Permissions.Toppings.Edit)]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Update(int id, CreateToppingRequest request)
     {
         var topping = await db.Toppings.FindAsync(id);
@@ -61,6 +76,10 @@ public class ToppingsController(ApplicationDbContext db) : ControllerBase
 
     [HttpDelete("{id}")]
     [Authorize(Policy = Permissions.Toppings.Delete)]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Delete(int id)
     {
         var topping = await db.Toppings.FindAsync(id);

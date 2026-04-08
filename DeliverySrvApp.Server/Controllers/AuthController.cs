@@ -29,6 +29,8 @@ public class AuthController(
     UserManager<ApplicationUser> userManager) : ControllerBase
 {
     [HttpPost("login")]
+    [ProducesResponseType(typeof(UserInfoResponse), 200)]
+    [ProducesResponseType(401)]
     public async Task<ActionResult<UserInfoResponse>> Login([FromBody] LoginRequest request)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
@@ -44,6 +46,8 @@ public class AuthController(
 
     [Authorize]
     [HttpPost("logout")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(401)]
     public async Task<IActionResult> Logout()
     {
         await signInManager.SignOutAsync();
@@ -52,6 +56,8 @@ public class AuthController(
 
     [Authorize]
     [HttpGet("me")]
+    [ProducesResponseType(typeof(UserInfoResponse), 200)]
+    [ProducesResponseType(401)]
     public async Task<ActionResult<UserInfoResponse>> Me()
     {
         var user = await userManager.GetUserAsync(User);

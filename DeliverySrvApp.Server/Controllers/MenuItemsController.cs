@@ -13,6 +13,9 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.MenuItems.View)]
+    [ProducesResponseType(typeof(List<MenuItem>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<MenuItem>>> GetAll()
     {
         return await db.MenuItems
@@ -26,6 +29,10 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
 
     [HttpGet("{id}")]
     [Authorize(Policy = Permissions.MenuItems.View)]
+    [ProducesResponseType(typeof(MenuItem), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<MenuItem>> Get(int id)
     {
         var item = await db.MenuItems
@@ -41,6 +48,10 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
 
     [HttpPost]
     [Authorize(Policy = Permissions.MenuItems.Create)]
+    [ProducesResponseType(typeof(MenuItem), 201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<MenuItem>> Create(CreateMenuItemRequest request)
     {
         var item = new MenuItem
@@ -102,6 +113,10 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
 
     [HttpPut("{id}")]
     [Authorize(Policy = Permissions.MenuItems.Edit)]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Update(int id, UpdateMenuItemRequest request)
     {
         var item = await db.MenuItems
@@ -180,6 +195,10 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
 
     [HttpDelete("{id}")]
     [Authorize(Policy = Permissions.MenuItems.Delete)]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Delete(int id)
     {
         var item = await db.MenuItems.FindAsync(id);

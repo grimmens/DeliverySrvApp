@@ -44,6 +44,9 @@ public class UsersController(
 {
     [HttpGet]
     [Authorize(Policy = "Users.View")]
+    [ProducesResponseType(typeof(List<UserResponse>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<UserResponse>>> GetAll()
     {
         var users = await userManager.Users.ToListAsync();
@@ -60,6 +63,10 @@ public class UsersController(
 
     [HttpGet("{id}")]
     [Authorize(Policy = "Users.View")]
+    [ProducesResponseType(typeof(UserResponse), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<UserResponse>> GetById(string id)
     {
         var user = await userManager.FindByIdAsync(id);
@@ -72,6 +79,10 @@ public class UsersController(
 
     [HttpPost]
     [Authorize(Policy = "Users.Create")]
+    [ProducesResponseType(typeof(UserResponse), 201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<UserResponse>> Create([FromBody] CreateUserRequest request)
     {
         var user = new ApplicationUser
@@ -99,6 +110,11 @@ public class UsersController(
 
     [HttpPut("{id}")]
     [Authorize(Policy = "Users.Edit")]
+    [ProducesResponseType(typeof(UserResponse), 200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<UserResponse>> Update(string id, [FromBody] UpdateUserRequest request)
     {
         var user = await userManager.FindByIdAsync(id);
@@ -129,6 +145,10 @@ public class UsersController(
 
     [HttpDelete("{id}")]
     [Authorize(Policy = "Users.Delete")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Delete(string id)
     {
         var user = await userManager.FindByIdAsync(id);
@@ -143,6 +163,9 @@ public class UsersController(
 
     [HttpGet("roles")]
     [Authorize(Policy = "Users.View")]
+    [ProducesResponseType(typeof(List<string>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<string>>> GetRoles()
     {
         var roles = await roleManager.Roles.Select(r => r.Name!).ToListAsync();

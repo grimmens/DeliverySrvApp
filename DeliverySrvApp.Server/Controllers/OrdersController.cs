@@ -87,6 +87,9 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // GET /api/orders
     [HttpGet]
     [Authorize(Policy = "Orders.View")]
+    [ProducesResponseType(typeof(List<OrderSummaryResponse>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<OrderSummaryResponse>>> GetAll(
         [FromQuery] int? status,
         [FromQuery] string? orderType,
@@ -134,6 +137,10 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // GET /api/orders/{id}
     [HttpGet("{id}")]
     [Authorize(Policy = "Orders.View")]
+    [ProducesResponseType(typeof(Order), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<Order>> Get(int id)
     {
         var order = await db.Orders
@@ -156,6 +163,10 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // POST /api/orders
     [HttpPost]
     [Authorize(Policy = "Orders.Create")]
+    [ProducesResponseType(typeof(Order), 201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<Order>> Create(CreateOrderRequest request)
     {
         if (request.LineItems.Count == 0)
@@ -318,6 +329,11 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // PUT /api/orders/{id}/status
     [HttpPut("{id}/status")]
     [Authorize(Policy = "Orders.UpdateStatus")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> UpdateStatus(int id, UpdateStatusRequest request)
     {
         var order = await db.Orders.FindAsync(id);
@@ -358,6 +374,10 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // POST /api/orders/{id}/assign
     [HttpPost("{id}/assign")]
     [Authorize(Policy = "Orders.Assign")]
+    [ProducesResponseType(typeof(OrderUserAssignment), 201)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<OrderUserAssignment>> Assign(int id, AssignUserRequest request)
     {
         var order = await db.Orders.FindAsync(id);
@@ -380,6 +400,10 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // DELETE /api/orders/{id}/assign/{assignmentId}
     [HttpDelete("{id}/assign/{assignmentId}")]
     [Authorize(Policy = "Orders.Assign")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Unassign(int id, int assignmentId)
     {
         var assignment = await db.OrderUserAssignments
@@ -398,6 +422,10 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // POST /api/orders/{id}/items/{lineItemId}/discount
     [HttpPost("{id}/items/{lineItemId}/discount")]
     [Authorize(Policy = "Orders.ApplyDiscount")]
+    [ProducesResponseType(typeof(OrderLineItemDiscount), 201)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<OrderLineItemDiscount>> ApplyDiscount(int id, int lineItemId, ApplyDiscountRequest request)
     {
         var lineItem = await db.OrderLineItems
@@ -423,6 +451,9 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // GET /api/orders/statuses
     [HttpGet("statuses")]
     [Authorize(Policy = "Orders.View")]
+    [ProducesResponseType(typeof(List<OrderStatus>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<OrderStatus>>> GetStatuses()
     {
         var statuses = await db.OrderStatuses
@@ -435,6 +466,9 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
     // GET /api/orders/statuses/{id}/transitions
     [HttpGet("statuses/{id}/transitions")]
     [Authorize(Policy = "Orders.View")]
+    [ProducesResponseType(typeof(List<OrderStatusTransition>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<OrderStatusTransition>>> GetTransitions(int id)
     {
         var transitions = await db.OrderStatusTransitions

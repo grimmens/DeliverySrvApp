@@ -13,6 +13,9 @@ public class AllergensController(ApplicationDbContext db) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.Allergens.View)]
+    [ProducesResponseType(typeof(List<Allergen>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<List<Allergen>>> GetAll()
     {
         return await db.Allergens.OrderBy(a => a.Name).ToListAsync();
@@ -20,6 +23,10 @@ public class AllergensController(ApplicationDbContext db) : ControllerBase
 
     [HttpGet("{id}")]
     [Authorize(Policy = Permissions.Allergens.View)]
+    [ProducesResponseType(typeof(Allergen), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<Allergen>> Get(int id)
     {
         var allergen = await db.Allergens.FindAsync(id);
@@ -29,6 +36,10 @@ public class AllergensController(ApplicationDbContext db) : ControllerBase
 
     [HttpPost]
     [Authorize(Policy = Permissions.Allergens.Create)]
+    [ProducesResponseType(typeof(Allergen), 201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     public async Task<ActionResult<Allergen>> Create(CreateAllergenRequest request)
     {
         var allergen = new Allergen
@@ -45,6 +56,10 @@ public class AllergensController(ApplicationDbContext db) : ControllerBase
 
     [HttpPut("{id}")]
     [Authorize(Policy = Permissions.Allergens.Edit)]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Update(int id, CreateAllergenRequest request)
     {
         var allergen = await db.Allergens.FindAsync(id);
@@ -59,6 +74,10 @@ public class AllergensController(ApplicationDbContext db) : ControllerBase
 
     [HttpDelete("{id}")]
     [Authorize(Policy = Permissions.Allergens.Delete)]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Delete(int id)
     {
         var allergen = await db.Allergens.FindAsync(id);
