@@ -335,6 +335,16 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
         db.Orders.Add(order);
         await db.SaveChangesAsync();
 
+        // Audit log
+        db.OrderAuditLogs.Add(new OrderAuditLog
+        {
+            OrderId = order.Id,
+            Action = "Created",
+            PerformedByUserId = userId,
+            Details = $"Order created with {request.LineItems.Count} line items"
+        });
+        await db.SaveChangesAsync();
+
         return CreatedAtAction(nameof(Get), new { id = order.Id }, order);
     }
 
@@ -566,6 +576,19 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
             Notes = request.Notes
         });
 
+        var statusName = await db.OrderStatuses
+            .Where(s => s.Id == request.StatusId)
+            .Select(s => s.Name)
+            .FirstAsync();
+
+        db.OrderAuditLogs.Add(new OrderAuditLog
+        {
+            OrderId = id,
+            Action = "StatusChanged",
+            PerformedByUserId = userId,
+            Details = $"Status changed to {statusName}"
+        });
+
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -590,7 +613,18 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
             Role = request.Role
         };
 
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
         db.OrderUserAssignments.Add(assignment);
+
+        db.OrderAuditLogs.Add(new OrderAuditLog
+        {
+            OrderId = id,
+            Action = "Assigned",
+            PerformedByUserId = userId,
+            Details = $"User {request.UserId} assigned as {request.Role}"
+        });
+
         await db.SaveChangesAsync();
 
         return CreatedAtAction(nameof(Get), new { id = order.Id }, assignment);
@@ -613,6 +647,15 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
 
         assignment.IsActive = false;
         assignment.UnassignedAt = DateTime.UtcNow;
+
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        db.OrderAuditLogs.Add(new OrderAuditLog
+        {
+            OrderId = id,
+            Action = "Unassigned",
+            PerformedByUserId = userId,
+            Details = $"Assignment {assignmentId} removed"
+        });
 
         await db.SaveChangesAsync();
         return NoContent();
@@ -641,10 +684,73 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
             Reason = request.Reason
         };
 
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
         db.OrderLineItemDiscounts.Add(discount);
+
+        db.OrderAuditLogs.Add(new OrderAuditLog
+        {
+            OrderId = id,
+            Action = "DiscountApplied",
+            PerformedByUserId = userId,
+            Details = $"{request.DiscountType} discount of {request.DiscountValue} applied to line item {lineItemId}"
+        });
+
         await db.SaveChangesAsync();
 
         return CreatedAtAction(nameof(Get), new { id }, discount);
+    }
+
+    // DELETE /api/orders/{id}
+    [HttpDelete("{id}")]
+    [Authorize(Policy = "Orders.Delete")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var order = await db.Orders
+            .Include(o => o.CurrentStatus)
+            .FirstOrDefaultAsync(o => o.Id == id);
+
+        if (order is null)
+            return NotFound();
+
+        if (order.CurrentStatus.Name != "Pending" && order.CurrentStatus.Name != "Cancelled")
+            return BadRequest("Only pending or cancelled orders can be deleted.");
+
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        // Transition to Cancelled if not already cancelled
+        if (order.CurrentStatus.Name != "Cancelled")
+        {
+            var cancelledStatus = await db.OrderStatuses
+                .FirstAsync(s => s.Name == "Cancelled");
+
+            order.CurrentStatusId = cancelledStatus.Id;
+            order.UpdatedAt = DateTime.UtcNow;
+
+            db.OrderStatusHistory.Add(new OrderStatusHistory
+            {
+                OrderId = id,
+                OrderStatusId = cancelledStatus.Id,
+                ChangedByUserId = userId,
+                Notes = "Order deleted"
+            });
+        }
+
+        db.OrderAuditLogs.Add(new OrderAuditLog
+        {
+            OrderId = id,
+            Action = "Deleted",
+            PerformedByUserId = userId,
+            Details = "Order deleted"
+        });
+
+        await db.SaveChangesAsync();
+        return NoContent();
     }
 
     // GET /api/orders/statuses
