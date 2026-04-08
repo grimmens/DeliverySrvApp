@@ -1,49 +1,58 @@
-import { useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import 'devextreme/dist/css/dx.light.css';
 import './App.css';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import LoginPage from './pages/LoginPage';
+import MainLayout from './layout/MainLayout';
 import MenuItemsPage from './pages/MenuItemsPage';
 import ToppingsPage from './pages/ToppingsPage';
 import SidesPage from './pages/SidesPage';
 import AllergensPage from './pages/AllergensPage';
 
-const tabs = [
-    { key: 'menu', label: 'Menu Items' },
-    { key: 'toppings', label: 'Toppings' },
-    { key: 'sides', label: 'Sides' },
-    { key: 'allergens', label: 'Allergens' },
-];
+function OrdersPage() {
+    return <div><h2>Orders</h2><p>Orders page coming soon.</p></div>;
+}
 
-function App() {
-    const [activeTab, setActiveTab] = useState('menu');
+function UsersPage() {
+    return <div><h2>Users</h2><p>Users management coming soon.</p></div>;
+}
+
+function RolesPage() {
+    return <div><h2>Roles &amp; Permissions</h2><p>Roles management coming soon.</p></div>;
+}
+
+function AppRoutes() {
+    const { isAuthenticated, loading } = useAuth();
+
+    if (loading) return null;
+
+    if (!isAuthenticated) {
+        return <LoginPage />;
+    }
 
     return (
-        <div>
-            <h1>Delivery Service - Admin</h1>
-            <div style={{ display: 'flex', gap: 0, marginBottom: 20, borderBottom: '2px solid #ddd' }}>
-                {tabs.map(tab => (
-                    <button
-                        key={tab.key}
-                        onClick={() => setActiveTab(tab.key)}
-                        style={{
-                            padding: '10px 24px',
-                            border: 'none',
-                            borderBottom: activeTab === tab.key ? '3px solid #337ab7' : '3px solid transparent',
-                            background: 'none',
-                            cursor: 'pointer',
-                            fontWeight: activeTab === tab.key ? 600 : 400,
-                            fontSize: 15,
-                            color: activeTab === tab.key ? '#337ab7' : '#666',
-                        }}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
-            </div>
-            {activeTab === 'menu' && <MenuItemsPage />}
-            {activeTab === 'toppings' && <ToppingsPage />}
-            {activeTab === 'sides' && <SidesPage />}
-            {activeTab === 'allergens' && <AllergensPage />}
-        </div>
+        <MainLayout>
+            <Routes>
+                <Route path="/" element={<Navigate to="/orders" replace />} />
+                <Route path="/orders" element={<OrdersPage />} />
+                <Route path="/menu-items" element={<MenuItemsPage />} />
+                <Route path="/toppings" element={<ToppingsPage />} />
+                <Route path="/sides" element={<SidesPage />} />
+                <Route path="/allergens" element={<AllergensPage />} />
+                <Route path="/users" element={<UsersPage />} />
+                <Route path="/roles" element={<RolesPage />} />
+            </Routes>
+        </MainLayout>
+    );
+}
+
+function App() {
+    return (
+        <BrowserRouter>
+            <AuthProvider>
+                <AppRoutes />
+            </AuthProvider>
+        </BrowserRouter>
     );
 }
 
