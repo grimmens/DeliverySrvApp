@@ -164,12 +164,34 @@ public class OrdersController(ApplicationDbContext db) : ControllerBase
             .Include(o => o.LineItems).ThenInclude(li => li.Discounts)
             .Include(o => o.StatusHistory).ThenInclude(sh => sh.OrderStatus)
             .Include(o => o.UserAssignments)
+            .Include(o => o.AuditLogs)
             .FirstOrDefaultAsync(o => o.Id == id);
 
         if (order is null)
             return NotFound();
 
         return Ok(order);
+    }
+
+    // GET /api/orders/{id}/history
+    [HttpGet("{id}/history")]
+    [Authorize(Policy = "Orders.View")]
+    [ProducesResponseType(typeof(List<OrderAuditLog>), 200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
+    [ProducesResponseType(404)]
+    public async Task<ActionResult<List<OrderAuditLog>>> GetHistory(int id)
+    {
+        var orderExists = await db.Orders.AnyAsync(o => o.Id == id);
+        if (!orderExists)
+            return NotFound();
+
+        var logs = await db.OrderAuditLogs
+            .Where(l => l.OrderId == id)
+            .OrderByDescending(l => l.CreatedAt)
+            .ToListAsync();
+
+        return Ok(logs);
     }
 
     // POST /api/orders
