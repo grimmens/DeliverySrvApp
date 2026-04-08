@@ -13,6 +13,8 @@ public class Order
     public decimal TotalAmount { get; set; }
     public decimal DiscountTotal { get; set; }
     public string OrderType { get; set; } = string.Empty;
+    public int CurrentStatusId { get; set; }
+    public OrderStatus CurrentStatus { get; set; } = null!;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
