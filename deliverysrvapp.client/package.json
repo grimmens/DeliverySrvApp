@@ -12,6 +12,8 @@
   "dependencies": {
     "devextreme": "^25.2.6",
     "devextreme-react": "^25.2.6",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.7",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-router-dom": "^7.14.0"
