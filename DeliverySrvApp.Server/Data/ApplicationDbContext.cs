@@ -23,7 +23,6 @@ public class ApplicationDbContext : DbContext
         {
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Description).HasMaxLength(1000);
-            entity.Property(e => e.ImageUrl).HasMaxLength(500);
             entity.Property(e => e.Category).HasMaxLength(100);
             entity.Property(e => e.BasePrice).HasPrecision(10, 2);
         });

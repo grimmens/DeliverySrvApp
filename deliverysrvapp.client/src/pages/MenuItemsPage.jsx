@@ -1,0 +1,316 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import DataGrid, {
+    Column,
+    Editing,
+    Paging,
+    HeaderFilter,
+    Lookup,
+    MasterDetail,
+} from 'devextreme-react/data-grid';
+import { Popup } from 'devextreme-react/popup';
+import { Form, SimpleItem, GroupItem, ButtonItem } from 'devextreme-react/form';
+import {
+    getMenuItems, createMenuItem, updateMenuItem, deleteMenuItem,
+    getToppings,
+} from '../api/menuApi';
+import notify from 'devextreme/ui/notify';
+
+const categories = ['Pizza', 'Burger', 'Pasta', 'Salad', 'Drink', 'Dessert', 'Side', 'Other'];
+
+function VariationsDetail({ data }) {
+    const variations = data.data?.variations || [];
+    return (
+        <div style={{ padding: '10px 20px' }}>
+            <h4 style={{ marginTop: 0 }}>Variations</h4>
+            {variations.length === 0 ? (
+                <p style={{ color: '#999' }}>No variations</p>
+            ) : (
+                <DataGrid
+                    dataSource={variations}
+                    keyExpr="id"
+                    showBorders
+                    columnAutoWidth
+                >
+                    <Column dataField="name" caption="Name" />
+                    <Column dataField="priceAdjustment" caption="Price +/-" dataType="number" format="currency" />
+                    <Column dataField="isAvailable" caption="Available" dataType="boolean" />
+                </DataGrid>
+            )}
+            <h4>Toppings</h4>
+            {(data.data?.menuItemToppings || []).length === 0 ? (
+                <p style={{ color: '#999' }}>No toppings assigned</p>
+            ) : (
+                <ul style={{ margin: 0, paddingLeft: 20 }}>
+                    {data.data.menuItemToppings.map((mt) => (
+                        <li key={mt.toppingId}>
+                            {mt.topping?.name} &mdash; {new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(mt.topping?.price ?? 0)}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+export default function MenuItemsPage() {
+    const [items, setItems] = useState([]);
+    const [toppings, setToppings] = useState([]);
+    const [popupVisible, setPopupVisible] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
+    const [formData, setFormData] = useState({});
+    const [variations, setVariations] = useState([]);
+    const [selectedToppingIds, setSelectedToppingIds] = useState([]);
+    const variationsGridRef = useRef(null);
+
+    const load = useCallback(async () => {
+        try {
+            const [menuItems, tops] = await Promise.all([getMenuItems(), getToppings()]);
+            setItems(menuItems);
+            setToppings(tops);
+        } catch (e) {
+            notify('Failed to load data: ' + e.message, 'error', 3000);
+        }
+    }, []);
+
+    useEffect(() => { load(); }, [load]);
+
+    const openCreate = useCallback(() => {
+        setEditingItem(null);
+        setFormData({ name: '', description: '', basePrice: 0, category: '', isAvailable: true });
+        setVariations([]);
+        setSelectedToppingIds([]);
+        setPopupVisible(true);
+    }, []);
+
+    const openEdit = useCallback((e) => {
+        const item = e.row.data;
+        setEditingItem(item);
+        setFormData({
+            name: item.name,
+            description: item.description || '',
+            basePrice: item.basePrice,
+            category: item.category || '',
+            isAvailable: item.isAvailable,
+        });
+        setVariations((item.variations || []).map((v, i) => ({ ...v, _key: v.id || i })));
+        setSelectedToppingIds((item.menuItemToppings || []).map(mt => mt.toppingId));
+        setPopupVisible(true);
+    }, []);
+
+    const onDelete = useCallback(async (e) => {
+        e.cancel = (async () => {
+            try {
+                await deleteMenuItem(e.data.id);
+                await load();
+            } catch (err) {
+                notify('Failed to delete: ' + err.message, 'error', 3000);
+                throw err;
+            }
+        })();
+    }, [load]);
+
+    const handleSave = useCallback(async () => {
+        const payload = {
+            ...formData,
+            variations: variations.map(v => ({
+                name: v.name,
+                priceAdjustment: v.priceAdjustment || 0,
+                isAvailable: v.isAvailable ?? true,
+            })),
+            toppingIds: selectedToppingIds,
+        };
+
+        try {
+            if (editingItem) {
+                await updateMenuItem(editingItem.id, payload);
+            } else {
+                await createMenuItem(payload);
+            }
+            setPopupVisible(false);
+            await load();
+            notify('Menu item saved', 'success', 2000);
+        } catch (err) {
+            notify('Failed to save: ' + err.message, 'error', 3000);
+        }
+    }, [formData, variations, selectedToppingIds, editingItem, load]);
+
+    const onVariationRowInserting = useCallback((e) => {
+        const newVar = { ...e.data, _key: Date.now() };
+        setVariations(prev => [...prev, newVar]);
+        e.cancel = true;
+    }, []);
+
+    const onVariationRowUpdating = useCallback((e) => {
+        setVariations(prev => prev.map(v => v._key === e.key ? { ...v, ...e.newData } : v));
+        e.cancel = true;
+    }, []);
+
+    const onVariationRowRemoving = useCallback((e) => {
+        setVariations(prev => prev.filter(v => v._key !== e.key));
+        e.cancel = true;
+    }, []);
+
+    return (
+        <div>
+            <h2>Menu Items</h2>
+            <DataGrid
+                dataSource={items}
+                keyExpr="id"
+                showBorders
+                columnAutoWidth
+                onRowRemoving={onDelete}
+            >
+                <Paging defaultPageSize={20} />
+                <HeaderFilter visible />
+                <Editing
+                    mode="row"
+                    allowDeleting
+                />
+                <Column dataField="id" width={70} />
+                <Column dataField="name" caption="Name" />
+                <Column dataField="category" caption="Category">
+                    <Lookup dataSource={categories} />
+                </Column>
+                <Column dataField="basePrice" caption="Base Price" dataType="number" format="currency" />
+                <Column dataField="isAvailable" caption="Available" dataType="boolean" />
+                <Column
+                    dataField="variations"
+                    caption="Variations"
+                    allowSorting={false}
+                    allowFiltering={false}
+                    cellRender={({ value }) => <span>{value?.length || 0}</span>}
+                />
+                <Column
+                    dataField="menuItemToppings"
+                    caption="Toppings"
+                    allowSorting={false}
+                    allowFiltering={false}
+                    cellRender={({ value }) => <span>{value?.length || 0}</span>}
+                />
+                <Column
+                    type="buttons"
+                    width={120}
+                    buttons={[
+                        {
+                            text: 'Edit',
+                            onClick: openEdit,
+                        },
+                        'delete',
+                    ]}
+                />
+                <MasterDetail enabled component={VariationsDetail} />
+            </DataGrid>
+
+            <div style={{ marginTop: 10 }}>
+                <button
+                    onClick={openCreate}
+                    style={{
+                        padding: '8px 20px',
+                        background: '#337ab7',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: 4,
+                        cursor: 'pointer',
+                        fontSize: 14,
+                    }}
+                >
+                    + Add Menu Item
+                </button>
+            </div>
+
+            <Popup
+                visible={popupVisible}
+                onHiding={() => setPopupVisible(false)}
+                title={editingItem ? 'Edit Menu Item' : 'New Menu Item'}
+                width={750}
+                height="auto"
+                maxHeight="90vh"
+                showCloseButton
+                dragEnabled
+            >
+                <div style={{ padding: '0 10px 10px' }}>
+                    <Form
+                        formData={formData}
+                        labelLocation="top"
+                        onFieldDataChanged={(e) => {
+                            setFormData(prev => ({ ...prev, [e.dataField]: e.value }));
+                        }}
+                    >
+                        <GroupItem colCount={2}>
+                            <SimpleItem dataField="name" isRequired />
+                            <SimpleItem
+                                dataField="category"
+                                editorType="dxSelectBox"
+                                editorOptions={{
+                                    items: categories,
+                                    acceptCustomValue: true,
+                                    searchEnabled: true,
+                                }}
+                            />
+                        </GroupItem>
+                        <SimpleItem
+                            dataField="description"
+                            editorType="dxTextArea"
+                            editorOptions={{ height: 80 }}
+                        />
+                        <GroupItem colCount={2}>
+                            <SimpleItem
+                                dataField="basePrice"
+                                editorType="dxNumberBox"
+                                editorOptions={{ format: 'currency', min: 0, step: 0.5 }}
+                                isRequired
+                            />
+                            <SimpleItem dataField="isAvailable" editorType="dxCheckBox" />
+                        </GroupItem>
+                    </Form>
+
+                    <h4 style={{ marginBottom: 8 }}>Variations</h4>
+                    <DataGrid
+                        ref={variationsGridRef}
+                        dataSource={variations}
+                        keyExpr="_key"
+                        showBorders
+                        columnAutoWidth
+                        onRowInserting={onVariationRowInserting}
+                        onRowUpdating={onVariationRowUpdating}
+                        onRowRemoving={onVariationRowRemoving}
+                    >
+                        <Editing mode="row" allowAdding allowUpdating allowDeleting />
+                        <Column dataField="name" caption="Name" />
+                        <Column dataField="priceAdjustment" caption="Price +/-" dataType="number" format="currency" />
+                        <Column dataField="isAvailable" caption="Available" dataType="boolean" defaultValue={true} />
+                    </DataGrid>
+
+                    <h4 style={{ margin: '15px 0 8px' }}>Available Toppings</h4>
+                    <DataGrid
+                        dataSource={toppings}
+                        keyExpr="id"
+                        showBorders
+                        columnAutoWidth
+                        selection={{ mode: 'multiple', showCheckBoxesMode: 'always' }}
+                        selectedRowKeys={selectedToppingIds}
+                        onSelectionChanged={(e) => setSelectedToppingIds(e.selectedRowKeys)}
+                    >
+                        <Column dataField="name" caption="Name" />
+                        <Column dataField="price" caption="Price" dataType="number" format="currency" />
+                    </DataGrid>
+
+                    <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+                        <button
+                            onClick={() => setPopupVisible(false)}
+                            style={{ padding: '8px 20px', borderRadius: 4, border: '1px solid #ccc', background: '#fff', cursor: 'pointer' }}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onClick={handleSave}
+                            style={{ padding: '8px 20px', borderRadius: 4, border: 'none', background: '#337ab7', color: '#fff', cursor: 'pointer' }}
+                        >
+                            Save
+                        </button>
+                    </div>
+                </div>
+            </Popup>
+        </div>
+    );
+}

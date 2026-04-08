@@ -39,7 +39,6 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
             Name = request.Name,
             Description = request.Description,
             BasePrice = request.BasePrice,
-            ImageUrl = request.ImageUrl,
             Category = request.Category,
             IsAvailable = request.IsAvailable,
             Variations = request.Variations?.Select(v => new MenuItemVariation
@@ -81,7 +80,6 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
         item.Name = request.Name;
         item.Description = request.Description;
         item.BasePrice = request.BasePrice;
-        item.ImageUrl = request.ImageUrl;
         item.Category = request.Category;
         item.IsAvailable = request.IsAvailable;
         item.UpdatedAt = DateTime.UtcNow;
@@ -127,30 +125,6 @@ public class MenuItemsController(ApplicationDbContext db) : ControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id}/image")]
-    public async Task<IActionResult> UploadImage(int id, IFormFile file)
-    {
-        var item = await db.MenuItems.FindAsync(id);
-        if (item is null) return NotFound();
-
-        var uploadsDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "images", "menu");
-        Directory.CreateDirectory(uploadsDir);
-
-        var extension = Path.GetExtension(file.FileName);
-        var fileName = $"{id}_{Guid.NewGuid():N}{extension}";
-        var filePath = Path.Combine(uploadsDir, fileName);
-
-        using (var stream = new FileStream(filePath, FileMode.Create))
-        {
-            await file.CopyToAsync(stream);
-        }
-
-        item.ImageUrl = $"/images/menu/{fileName}";
-        item.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
-
-        return Ok(new { item.ImageUrl });
-    }
 }
 
 public record CreateMenuItemRequest
@@ -158,7 +132,6 @@ public record CreateMenuItemRequest
     public string Name { get; init; } = string.Empty;
     public string? Description { get; init; }
     public decimal BasePrice { get; init; }
-    public string? ImageUrl { get; init; }
     public string? Category { get; init; }
     public bool IsAvailable { get; init; } = true;
     public List<VariationRequest>? Variations { get; init; }
@@ -170,7 +143,6 @@ public record UpdateMenuItemRequest
     public string Name { get; init; } = string.Empty;
     public string? Description { get; init; }
     public decimal BasePrice { get; init; }
-    public string? ImageUrl { get; init; }
     public string? Category { get; init; }
     public bool IsAvailable { get; init; } = true;
     public List<VariationRequest>? Variations { get; init; }
