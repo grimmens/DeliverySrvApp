@@ -38,3 +38,31 @@ export const updateTopping = (id, data) => request(`${API}/toppings/${id}`, {
     body: JSON.stringify(data),
 });
 export const deleteTopping = (id) => request(`${API}/toppings/${id}`, { method: 'DELETE' });
+
+// Sides
+export const getSides = () => request(`${API}/sides`);
+export const createSide = (data) => request(`${API}/sides`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+});
+export const updateSide = (id, data) => request(`${API}/sides/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+});
+export const deleteSide = (id) => request(`${API}/sides/${id}`, { method: 'DELETE' });
+
+// Allergens
+export const getAllergens = () => request(`${API}/allergens`);
+export const createAllergen = (data) => request(`${API}/allergens`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+});
+export const updateAllergen = (id, data) => request(`${API}/allergens/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+});
+export const deleteAllergen = (id) => request(`${API}/allergens/${id}`, { method: 'DELETE' });
