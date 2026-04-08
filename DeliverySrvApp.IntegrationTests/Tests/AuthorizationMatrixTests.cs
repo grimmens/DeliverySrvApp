@@ -117,6 +117,9 @@ public class AuthorizationMatrixTests : IClassFixture<DeliveryApiFactory>
         new("POST", "/api/orders/999999/assign", "Orders.Assign", true),
         new("DELETE", "/api/orders/999999/assign/999999", "Orders.Assign"),
         new("POST", "/api/orders/999999/items/999999/discount", "Orders.ApplyDiscount", true),
+        new("PUT", "/api/orders/999999", "Orders.Edit", true),
+        new("DELETE", "/api/orders/999999", "Orders.Delete"),
+        new("GET", "/api/orders/999999/history", "Orders.View"),
         new("GET", "/api/orders/statuses", "Orders.View"),
         new("GET", "/api/orders/statuses/999999/transitions", "Orders.View"),
 
