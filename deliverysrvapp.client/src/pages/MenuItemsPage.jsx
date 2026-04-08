@@ -11,7 +11,7 @@ import { Popup } from 'devextreme-react/popup';
 import { Form, SimpleItem, GroupItem, ButtonItem } from 'devextreme-react/form';
 import {
     getMenuItems, createMenuItem, updateMenuItem, deleteMenuItem,
-    getToppings,
+    getToppings, getSides, getAllergens,
 } from '../api/menuApi';
 import notify from 'devextreme/ui/notify';
 
@@ -40,13 +40,43 @@ function VariationsDetail({ data }) {
             {(data.data?.menuItemToppings || []).length === 0 ? (
                 <p style={{ color: '#999' }}>No toppings assigned</p>
             ) : (
-                <ul style={{ margin: 0, paddingLeft: 20 }}>
-                    {data.data.menuItemToppings.map((mt) => (
-                        <li key={mt.toppingId}>
-                            {mt.topping?.name} &mdash; {new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(mt.topping?.price ?? 0)}
-                        </li>
-                    ))}
-                </ul>
+                <DataGrid
+                    dataSource={data.data.menuItemToppings.map(mt => mt.topping)}
+                    keyExpr="id"
+                    showBorders
+                    columnAutoWidth
+                >
+                    <Column dataField="name" caption="Name" />
+                    <Column dataField="price" caption="Price" dataType="number" format="currency" />
+                </DataGrid>
+            )}
+            <h4>Sides</h4>
+            {(data.data?.menuItemSides || []).length === 0 ? (
+                <p style={{ color: '#999' }}>No sides assigned</p>
+            ) : (
+                <DataGrid
+                    dataSource={data.data.menuItemSides.map(ms => ms.side)}
+                    keyExpr="id"
+                    showBorders
+                    columnAutoWidth
+                >
+                    <Column dataField="name" caption="Name" />
+                    <Column dataField="price" caption="Price" dataType="number" format="currency" />
+                </DataGrid>
+            )}
+            <h4>Allergens</h4>
+            {(data.data?.menuItemAllergens || []).length === 0 ? (
+                <p style={{ color: '#999' }}>No allergens assigned</p>
+            ) : (
+                <DataGrid
+                    dataSource={data.data.menuItemAllergens.map(ma => ma.allergen)}
+                    keyExpr="id"
+                    showBorders
+                    columnAutoWidth
+                >
+                    <Column dataField="name" caption="Name" />
+                    <Column dataField="icon" caption="Icon" />
+                </DataGrid>
             )}
         </div>
     );
@@ -55,18 +85,26 @@ function VariationsDetail({ data }) {
 export default function MenuItemsPage() {
     const [items, setItems] = useState([]);
     const [toppings, setToppings] = useState([]);
+    const [sides, setSides] = useState([]);
+    const [allergens, setAllergens] = useState([]);
     const [popupVisible, setPopupVisible] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const [formData, setFormData] = useState({});
     const [variations, setVariations] = useState([]);
     const [selectedToppingIds, setSelectedToppingIds] = useState([]);
+    const [selectedSideIds, setSelectedSideIds] = useState([]);
+    const [selectedAllergenIds, setSelectedAllergenIds] = useState([]);
     const variationsGridRef = useRef(null);
 
     const load = useCallback(async () => {
         try {
-            const [menuItems, tops] = await Promise.all([getMenuItems(), getToppings()]);
+            const [menuItems, tops, sds, algs] = await Promise.all([
+                getMenuItems(), getToppings(), getSides(), getAllergens(),
+            ]);
             setItems(menuItems);
             setToppings(tops);
+            setSides(sds);
+            setAllergens(algs);
         } catch (e) {
             notify('Failed to load data: ' + e.message, 'error', 3000);
         }
@@ -79,6 +117,8 @@ export default function MenuItemsPage() {
         setFormData({ name: '', description: '', basePrice: 0, category: '', isAvailable: true });
         setVariations([]);
         setSelectedToppingIds([]);
+        setSelectedSideIds([]);
+        setSelectedAllergenIds([]);
         setPopupVisible(true);
     }, []);
 
@@ -94,6 +134,8 @@ export default function MenuItemsPage() {
         });
         setVariations((item.variations || []).map((v, i) => ({ ...v, _key: v.id || i })));
         setSelectedToppingIds((item.menuItemToppings || []).map(mt => mt.toppingId));
+        setSelectedSideIds((item.menuItemSides || []).map(ms => ms.sideId));
+        setSelectedAllergenIds((item.menuItemAllergens || []).map(ma => ma.allergenId));
         setPopupVisible(true);
     }, []);
 
@@ -118,6 +160,8 @@ export default function MenuItemsPage() {
                 isAvailable: v.isAvailable ?? true,
             })),
             toppingIds: selectedToppingIds,
+            sideIds: selectedSideIds,
+            allergenIds: selectedAllergenIds,
         };
 
         try {
@@ -132,7 +176,7 @@ export default function MenuItemsPage() {
         } catch (err) {
             notify('Failed to save: ' + err.message, 'error', 3000);
         }
-    }, [formData, variations, selectedToppingIds, editingItem, load]);
+    }, [formData, variations, selectedToppingIds, selectedSideIds, selectedAllergenIds, editingItem, load]);
 
     const onVariationRowInserting = useCallback((e) => {
         const newVar = { ...e.data, _key: Date.now() };
@@ -183,6 +227,20 @@ export default function MenuItemsPage() {
                 <Column
                     dataField="menuItemToppings"
                     caption="Toppings"
+                    allowSorting={false}
+                    allowFiltering={false}
+                    cellRender={({ value }) => <span>{value?.length || 0}</span>}
+                />
+                <Column
+                    dataField="menuItemSides"
+                    caption="Sides"
+                    allowSorting={false}
+                    allowFiltering={false}
+                    cellRender={({ value }) => <span>{value?.length || 0}</span>}
+                />
+                <Column
+                    dataField="menuItemAllergens"
+                    caption="Allergens"
                     allowSorting={false}
                     allowFiltering={false}
                     cellRender={({ value }) => <span>{value?.length || 0}</span>}
@@ -293,6 +351,34 @@ export default function MenuItemsPage() {
                     >
                         <Column dataField="name" caption="Name" />
                         <Column dataField="price" caption="Price" dataType="number" format="currency" />
+                    </DataGrid>
+
+                    <h4 style={{ margin: '15px 0 8px' }}>Available Sides</h4>
+                    <DataGrid
+                        dataSource={sides}
+                        keyExpr="id"
+                        showBorders
+                        columnAutoWidth
+                        selection={{ mode: 'multiple', showCheckBoxesMode: 'always' }}
+                        selectedRowKeys={selectedSideIds}
+                        onSelectionChanged={(e) => setSelectedSideIds(e.selectedRowKeys)}
+                    >
+                        <Column dataField="name" caption="Name" />
+                        <Column dataField="price" caption="Price" dataType="number" format="currency" />
+                    </DataGrid>
+
+                    <h4 style={{ margin: '15px 0 8px' }}>Allergens</h4>
+                    <DataGrid
+                        dataSource={allergens}
+                        keyExpr="id"
+                        showBorders
+                        columnAutoWidth
+                        selection={{ mode: 'multiple', showCheckBoxesMode: 'always' }}
+                        selectedRowKeys={selectedAllergenIds}
+                        onSelectionChanged={(e) => setSelectedAllergenIds(e.selectedRowKeys)}
+                    >
+                        <Column dataField="name" caption="Name" />
+                        <Column dataField="icon" caption="Icon" />
                     </DataGrid>
 
                     <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
