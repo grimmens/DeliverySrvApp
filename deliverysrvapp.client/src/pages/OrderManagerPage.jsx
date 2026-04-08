@@ -30,6 +30,7 @@ import {
 } from '../api/orderApi';
 import { getUsers } from '../api/authApi';
 import { useAuth } from '../auth/AuthContext';
+import { InvoicePreview, generateInvoicePdf } from '../components/InvoicePdf';
 
 const ORDER_TYPES = ['Delivery', 'Pickup', 'DineIn'];
 const DISCOUNT_TYPES = ['Fixed', 'Percentage'];
@@ -88,6 +89,8 @@ export default function OrderManagerPage() {
     const [discountForm, setDiscountForm] = useState({ lineItemId: null, discountType: 'Fixed', discountValue: 0, reason: '' });
     // History data
     const [historyData, setHistoryData] = useState([]);
+    // Invoice preview state
+    const [invoiceOrder, setInvoiceOrder] = useState(null);
 
     const loadOrders = useCallback(async () => {
         try {
@@ -208,6 +211,12 @@ export default function OrderManagerPage() {
             return;
         }
         if (!requireSelected()) return;
+        if (type === 'print-invoice') {
+            getOrder(selectedOrder.id)
+                .then((detail) => setInvoiceOrder(detail))
+                .catch((e) => notify('Failed to load order: ' + e.message, 'error', 3000));
+            return;
+        }
         openPopover(type);
     }, [navigate, loadOrders, loadOrderDetail, selectedOrder, requireSelected, openPopover]);
 
@@ -740,6 +749,9 @@ export default function OrderManagerPage() {
                     )}
                 </div>
             </Popover>
+
+            {/* Invoice Preview Popup */}
+            <InvoicePreview order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
 
             {/* Detail Panel */}
             {selectedOrderDetail && (
