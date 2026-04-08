@@ -1,7 +1,9 @@
+using DeliverySrvApp.Server.Auth;
 using DeliverySrvApp.Server.Data;
 using DeliverySrvApp.Server.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Abstractions;
@@ -56,6 +58,16 @@ namespace DeliverySrvApp.Server
             // Azure AD authentication (commented out — Identity cookie auth is primary for now)
             // builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             //     .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
+
+            builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+            builder.Services.AddAuthorization(options =>
+            {
+                foreach (var permission in Permissions.All)
+                {
+                    options.AddPolicy(permission, policy =>
+                        policy.Requirements.Add(new PermissionRequirement(permission)));
+                }
+            });
 
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>
