@@ -6,9 +6,10 @@ import DataGrid, {
     HeaderFilter,
     Lookup,
     MasterDetail,
+    SearchPanel,
 } from 'devextreme-react/data-grid';
 import { Popup } from 'devextreme-react/popup';
-import { Form, SimpleItem, GroupItem, ButtonItem } from 'devextreme-react/form';
+import { Form, SimpleItem, GroupItem } from 'devextreme-react/form';
 import {
     getMenuItems, createMenuItem, updateMenuItem, deleteMenuItem,
     getToppings, getSides, getAllergens,
@@ -25,12 +26,7 @@ function VariationsDetail({ data }) {
             {variations.length === 0 ? (
                 <p style={{ color: '#999' }}>No variations</p>
             ) : (
-                <DataGrid
-                    dataSource={variations}
-                    keyExpr="id"
-                    showBorders
-                    columnAutoWidth
-                >
+                <DataGrid dataSource={variations} keyExpr="id" showBorders columnAutoWidth>
                     <Column dataField="name" caption="Name" />
                     <Column dataField="priceAdjustment" caption="Price +/-" dataType="number" format="currency" />
                     <Column dataField="isAvailable" caption="Available" dataType="boolean" />
@@ -40,12 +36,7 @@ function VariationsDetail({ data }) {
             {(data.data?.menuItemToppings || []).length === 0 ? (
                 <p style={{ color: '#999' }}>No toppings assigned</p>
             ) : (
-                <DataGrid
-                    dataSource={data.data.menuItemToppings.map(mt => mt.topping)}
-                    keyExpr="id"
-                    showBorders
-                    columnAutoWidth
-                >
+                <DataGrid dataSource={data.data.menuItemToppings.map(mt => mt.topping)} keyExpr="id" showBorders columnAutoWidth>
                     <Column dataField="name" caption="Name" />
                     <Column dataField="price" caption="Price" dataType="number" format="currency" />
                 </DataGrid>
@@ -54,12 +45,7 @@ function VariationsDetail({ data }) {
             {(data.data?.menuItemSides || []).length === 0 ? (
                 <p style={{ color: '#999' }}>No sides assigned</p>
             ) : (
-                <DataGrid
-                    dataSource={data.data.menuItemSides.map(ms => ms.side)}
-                    keyExpr="id"
-                    showBorders
-                    columnAutoWidth
-                >
+                <DataGrid dataSource={data.data.menuItemSides.map(ms => ms.side)} keyExpr="id" showBorders columnAutoWidth>
                     <Column dataField="name" caption="Name" />
                     <Column dataField="price" caption="Price" dataType="number" format="currency" />
                 </DataGrid>
@@ -68,12 +54,7 @@ function VariationsDetail({ data }) {
             {(data.data?.menuItemAllergens || []).length === 0 ? (
                 <p style={{ color: '#999' }}>No allergens assigned</p>
             ) : (
-                <DataGrid
-                    dataSource={data.data.menuItemAllergens.map(ma => ma.allergen)}
-                    keyExpr="id"
-                    showBorders
-                    columnAutoWidth
-                >
+                <DataGrid dataSource={data.data.menuItemAllergens.map(ma => ma.allergen)} keyExpr="id" showBorders columnAutoWidth>
                     <Column dataField="name" caption="Name" />
                     <Column dataField="icon" caption="Icon" />
                 </DataGrid>
@@ -94,6 +75,7 @@ export default function MenuItemsPage() {
     const [selectedToppingIds, setSelectedToppingIds] = useState([]);
     const [selectedSideIds, setSelectedSideIds] = useState([]);
     const [selectedAllergenIds, setSelectedAllergenIds] = useState([]);
+    const gridRef = useRef(null);
     const variationsGridRef = useRef(null);
 
     const load = useCallback(async () => {
@@ -122,34 +104,41 @@ export default function MenuItemsPage() {
         setPopupVisible(true);
     }, []);
 
-    const openEdit = useCallback((e) => {
-        const item = e.row.data;
-        setEditingItem(item);
+    const openEdit = useCallback(() => {
+        if (!selectedItem) {
+            notify('Please select a menu item first', 'warning', 2000);
+            return;
+        }
+        setEditingItem(selectedItem);
         setFormData({
-            name: item.name,
-            description: item.description || '',
-            basePrice: item.basePrice,
-            category: item.category || '',
-            isAvailable: item.isAvailable,
+            name: selectedItem.name,
+            description: selectedItem.description || '',
+            basePrice: selectedItem.basePrice,
+            category: selectedItem.category || '',
+            isAvailable: selectedItem.isAvailable,
         });
-        setVariations((item.variations || []).map((v, i) => ({ ...v, _key: v.id || i })));
-        setSelectedToppingIds((item.menuItemToppings || []).map(mt => mt.toppingId));
-        setSelectedSideIds((item.menuItemSides || []).map(ms => ms.sideId));
-        setSelectedAllergenIds((item.menuItemAllergens || []).map(ma => ma.allergenId));
+        setVariations((selectedItem.variations || []).map((v) => ({ ...v, _key: v.id || `v-${Date.now()}-${Math.random()}` })));
+        setSelectedToppingIds((selectedItem.menuItemToppings || []).map(mt => mt.toppingId));
+        setSelectedSideIds((selectedItem.menuItemSides || []).map(ms => ms.sideId));
+        setSelectedAllergenIds((selectedItem.menuItemAllergens || []).map(ma => ma.allergenId));
         setPopupVisible(true);
-    }, []);
+    }, [selectedItem]);
 
-    const onDelete = useCallback(async (e) => {
-        e.cancel = (async () => {
-            try {
-                await deleteMenuItem(e.data.id);
-                await load();
-            } catch (err) {
-                notify('Failed to delete: ' + err.message, 'error', 3000);
-                throw err;
-            }
-        })();
-    }, [load]);
+    const handleDelete = useCallback(async () => {
+        if (!selectedItem) {
+            notify('Please select a menu item first', 'warning', 2000);
+            return;
+        }
+        if (!window.confirm(`Delete "${selectedItem.name}"?`)) return;
+        try {
+            await deleteMenuItem(selectedItem.id);
+            setSelectedItem(null);
+            await load();
+            notify('Menu item deleted', 'success', 2000);
+        } catch (err) {
+            notify('Failed to delete: ' + err.message, 'error', 3000);
+        }
+    }, [selectedItem, load]);
 
     const handleSave = useCallback(async () => {
         const payload = {
@@ -178,39 +167,48 @@ export default function MenuItemsPage() {
         }
     }, [formData, variations, selectedToppingIds, selectedSideIds, selectedAllergenIds, editingItem, load]);
 
-    const onVariationRowInserting = useCallback((e) => {
-        const newVar = { ...e.data, _key: Date.now() };
-        setVariations(prev => [...prev, newVar]);
-        e.cancel = true;
+    const onSelectionChanged = useCallback((e) => {
+        setSelectedItem(e.selectedRowsData[0] || null);
     }, []);
 
-    const onVariationRowUpdating = useCallback((e) => {
-        setVariations(prev => prev.map(v => v._key === e.key ? { ...v, ...e.newData } : v));
-        e.cancel = true;
-    }, []);
-
-    const onVariationRowRemoving = useCallback((e) => {
-        setVariations(prev => prev.filter(v => v._key !== e.key));
-        e.cancel = true;
+    // Auto-collapse: when expanding a row, collapse the previously expanded one
+    const onRowExpanding = useCallback((e) => {
+        e.component.collapseAll(-1);
     }, []);
 
     return (
         <div>
             <h2>Menu Items</h2>
+
+            <Toolbar style={{ marginBottom: 12 }}>
+                <ToolbarItem location="before" widget="dxButton" options={{
+                    icon: 'add', text: 'New Item', type: 'default', stylingMode: 'contained',
+                    onClick: openCreate,
+                }} />
+                <ToolbarItem location="before" widget="dxButton" options={{
+                    icon: 'edit', text: 'Edit', stylingMode: 'outlined',
+                    onClick: openEdit,
+                }} />
+                <ToolbarItem location="before" widget="dxButton" options={{
+                    icon: 'trash', text: 'Delete', type: 'danger', stylingMode: 'outlined',
+                    onClick: handleDelete,
+                }} />
+            </Toolbar>
+
             <DataGrid
+                ref={gridRef}
                 dataSource={items}
                 keyExpr="id"
                 showBorders
                 columnAutoWidth
-                onRowRemoving={onDelete}
+                width="100%"
+                hoverStateEnabled
+                onSelectionChanged={onSelectionChanged}
+                onRowExpanding={onRowExpanding}
             >
                 <Paging defaultPageSize={20} />
                 <HeaderFilter visible />
-                <Editing
-                    mode="row"
-                    allowDeleting
-                />
-                <Column dataField="id" width={70} />
+                <SearchPanel visible placeholder="Search menu items..." />
                 <Column dataField="name" caption="Name" />
                 <Column dataField="category" caption="Category">
                     <Lookup dataSource={categories} />
@@ -245,36 +243,8 @@ export default function MenuItemsPage() {
                     allowFiltering={false}
                     cellRender={({ value }) => <span>{value?.length || 0}</span>}
                 />
-                <Column
-                    type="buttons"
-                    width={120}
-                    buttons={[
-                        {
-                            text: 'Edit',
-                            onClick: openEdit,
-                        },
-                        'delete',
-                    ]}
-                />
                 <MasterDetail enabled component={VariationsDetail} />
             </DataGrid>
-
-            <div style={{ marginTop: 10 }}>
-                <button
-                    onClick={openCreate}
-                    style={{
-                        padding: '8px 20px',
-                        background: '#337ab7',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: 4,
-                        cursor: 'pointer',
-                        fontSize: 14,
-                    }}
-                >
-                    + Add Menu Item
-                </button>
-            </div>
 
             <Popup
                 visible={popupVisible}
@@ -329,11 +299,20 @@ export default function MenuItemsPage() {
                         keyExpr="_key"
                         showBorders
                         columnAutoWidth
-                        onRowInserting={onVariationRowInserting}
-                        onRowUpdating={onVariationRowUpdating}
-                        onRowRemoving={onVariationRowRemoving}
+                        repaintChangesOnly={false}
+                        onSaved={(e) => {
+                            e.changes.forEach((change) => {
+                                if (change.type === 'insert') {
+                                    setVariations(prev => [...prev, { ...change.data, _key: `v-${Date.now()}-${Math.random()}` }]);
+                                } else if (change.type === 'update') {
+                                    setVariations(prev => prev.map(v => v._key === change.key ? { ...v, ...change.data } : v));
+                                } else if (change.type === 'remove') {
+                                    setVariations(prev => prev.filter(v => v._key !== change.key));
+                                }
+                            });
+                        }}
                     >
-                        <Editing mode="row" allowAdding allowUpdating allowDeleting />
+                        <Editing mode="batch" allowAdding allowUpdating allowDeleting />
                         <Column dataField="name" caption="Name" />
                         <Column dataField="priceAdjustment" caption="Price +/-" dataType="number" format="currency" />
                         <Column dataField="isAvailable" caption="Available" dataType="boolean" defaultValue={true} />

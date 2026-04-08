@@ -9,7 +9,6 @@ public class OrderLineItemTopping
     [JsonIgnore]
     public OrderLineItem OrderLineItem { get; set; } = null!;
     public int ToppingId { get; set; }
-    [JsonIgnore]
     public Topping Topping { get; set; } = null!;
     public decimal Price { get; set; }
     public bool IsExtra { get; set; } = false;

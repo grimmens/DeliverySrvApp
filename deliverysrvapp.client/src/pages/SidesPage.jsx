@@ -4,6 +4,7 @@ import DataGrid, {
     Editing,
     Paging,
     HeaderFilter,
+    SearchPanel,
 } from 'devextreme-react/data-grid';
 import { getSides, createSide, updateSide, deleteSide } from '../api/menuApi';
 import notify from 'devextreme/ui/notify';
@@ -68,26 +69,24 @@ export default function SidesPage() {
                 keyExpr="id"
                 showBorders
                 columnAutoWidth
+                width="100%"
                 onRowInserting={onRowInserting}
                 onRowUpdating={onRowUpdating}
                 onRowRemoving={onRowRemoving}
             >
                 <Paging defaultPageSize={20} />
                 <HeaderFilter visible />
+                <SearchPanel visible placeholder="Search sides..." />
                 <Editing
                     mode="row"
                     allowAdding
                     allowUpdating
                     allowDeleting
                 />
-                <Column dataField="id" caption="ID" allowEditing={false} width={70} formItem={{ visible: false }} />
-                <Column dataField="name" caption="Name">
-                    <Column.ValidationRule type="required" />
-                </Column>
+                <Column type="buttons" width={100} />
+                <Column dataField="name" caption="Name" validationRules={[{ type: 'required' }]} />
                 <Column dataField="description" caption="Description" />
-                <Column dataField="price" caption="Price" dataType="number" format={{ type: 'currency', precision: 2 }}>
-                    <Column.ValidationRule type="required" />
-                </Column>
+                <Column dataField="price" caption="Price" dataType="number" format={{ type: 'currency', precision: 2 }} validationRules={[{ type: 'required' }]} />
                 <Column dataField="isAvailable" caption="Available" dataType="boolean" />
             </DataGrid>
         </div>

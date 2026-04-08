@@ -9,7 +9,6 @@ public class OrderLineItem
     [JsonIgnore]
     public Order Order { get; set; } = null!;
     public int MenuItemId { get; set; }
-    [JsonIgnore]
     public MenuItem MenuItem { get; set; } = null!;
     public int? MenuItemVariationId { get; set; }
     public MenuItemVariation? Variation { get; set; }

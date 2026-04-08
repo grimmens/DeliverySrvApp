@@ -9,7 +9,6 @@ public class OrderStatusTransition
     [JsonIgnore]
     public OrderStatus FromStatus { get; set; } = null!;
     public int ToStatusId { get; set; }
-    [JsonIgnore]
     public OrderStatus ToStatus { get; set; } = null!;
     public string? RequiredRole { get; set; }
 }

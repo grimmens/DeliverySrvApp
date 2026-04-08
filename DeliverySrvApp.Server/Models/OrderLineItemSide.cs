@@ -9,7 +9,6 @@ public class OrderLineItemSide
     [JsonIgnore]
     public OrderLineItem OrderLineItem { get; set; } = null!;
     public int SideId { get; set; }
-    [JsonIgnore]
     public Side Side { get; set; } = null!;
     public decimal Price { get; set; }
     public int Quantity { get; set; } = 1;

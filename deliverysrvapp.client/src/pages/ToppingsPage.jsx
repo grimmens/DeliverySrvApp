@@ -4,6 +4,7 @@ import DataGrid, {
     Editing,
     Paging,
     HeaderFilter,
+    SearchPanel,
 } from 'devextreme-react/data-grid';
 import { getToppings, createTopping, updateTopping, deleteTopping } from '../api/menuApi';
 import notify from 'devextreme/ui/notify';
@@ -68,19 +69,21 @@ export default function ToppingsPage() {
                 keyExpr="id"
                 showBorders
                 columnAutoWidth
+                width="100%"
                 onRowInserting={onRowInserting}
                 onRowUpdating={onRowUpdating}
                 onRowRemoving={onRowRemoving}
             >
                 <Paging defaultPageSize={20} />
                 <HeaderFilter visible />
+                <SearchPanel visible placeholder="Search toppings..." />
                 <Editing
                     mode="row"
                     allowAdding
                     allowUpdating
                     allowDeleting
                 />
-                <Column dataField="id" allowEditing={false} width={70} />
+                <Column type="buttons" width={100} />
                 <Column dataField="name" caption="Name" />
                 <Column dataField="price" caption="Price" dataType="number" format="currency" />
                 <Column dataField="isAvailable" caption="Available" dataType="boolean" />

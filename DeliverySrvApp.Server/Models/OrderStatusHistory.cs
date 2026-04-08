@@ -9,7 +9,6 @@ public class OrderStatusHistory
     [JsonIgnore]
     public Order Order { get; set; } = null!;
     public int OrderStatusId { get; set; }
-    [JsonIgnore]
     public OrderStatus OrderStatus { get; set; } = null!;
     // FK to ApplicationUser.Id (AspNetUsers)
     public string? ChangedByUserId { get; set; }

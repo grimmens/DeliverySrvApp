@@ -34,21 +34,20 @@ import OrderHistoryPanel from '../components/OrderHistoryPanel';
 
 const ORDER_TYPES = ['Delivery', 'Pickup', 'DineIn'];
 const DISCOUNT_TYPES = ['Fixed', 'Percentage'];
+const ASSIGNMENT_ROLES = ['Driver', 'Cashier', 'Manager', 'Preparer'];
 
 function StatusBadge({ value, data }) {
-    const color = data.currentStatusColor || '#888';
+    const color = data?.currentStatusColor || data?.color || '#888';
     return (
-        <span
-            style={{
-                display: 'inline-block',
-                padding: '2px 10px',
-                borderRadius: 12,
-                backgroundColor: color,
-                color: '#fff',
-                fontSize: 12,
-                fontWeight: 600,
-            }}
-        >
+        <span style={{
+            display: 'inline-block',
+            padding: '2px 10px',
+            borderRadius: 12,
+            backgroundColor: color,
+            color: '#fff',
+            fontSize: 12,
+            fontWeight: 600,
+        }}>
             {value}
         </span>
     );
@@ -101,7 +100,6 @@ export default function OrderManagerPage() {
         }
     }, []);
 
-    // Load order detail when selection changes
     const loadOrderDetail = useCallback(async (orderId) => {
         if (!orderId) {
             setSelectedOrderDetail(null);
@@ -132,9 +130,7 @@ export default function OrderManagerPage() {
 
     // Auto-refresh every 30 seconds
     useEffect(() => {
-        const interval = setInterval(() => {
-            loadOrders();
-        }, 30000);
+        const interval = setInterval(() => { loadOrders(); }, 30000);
         return () => clearInterval(interval);
     }, [loadOrders]);
 
@@ -153,7 +149,6 @@ export default function OrderManagerPage() {
     }, [selectedOrder]);
 
     const openPopover = useCallback((type) => {
-        // Pre-populate form data when opening popovers
         if (type === 'edit-order' && selectedOrderDetail) {
             setEditForm({
                 customerName: selectedOrderDetail.customerName || '',
@@ -183,17 +178,14 @@ export default function OrderManagerPage() {
             return;
         }
         setPopoverType(type);
-    }, [selectedOrderDetail, selectedOrder]);
+    }, [selectedOrderDetail]);
 
     const closePopover = useCallback(() => {
         setPopoverType(null);
     }, []);
 
     const handleToolbarClick = useCallback((type) => {
-        if (type === 'new-order') {
-            navigate('/orders/new');
-            return;
-        }
+        if (type === 'new-order') { navigate('/orders/new'); return; }
         if (type === 'refresh') {
             loadOrders();
             if (selectedOrder) loadOrderDetail(selectedOrder.id);
@@ -250,6 +242,11 @@ export default function OrderManagerPage() {
         }
     }, [selectedOrder, statusForm, loadOrders, loadOrderDetail, closePopover]);
 
+    // Check if "Mark as Filled" (transition to Ready) is available
+    const canMarkFilled = transitions.some(
+        (t) => t.toStatus?.name?.toLowerCase() === 'ready'
+    );
+
     const handleMarkFilledConfirm = useCallback(async () => {
         const readyTransition = transitions.find(
             (t) => t.toStatus?.name?.toLowerCase() === 'ready'
@@ -270,8 +267,8 @@ export default function OrderManagerPage() {
     }, [selectedOrder, transitions, filledNotes, loadOrders, loadOrderDetail, closePopover]);
 
     const handleAssignUser = useCallback(async () => {
-        if (!assignForm.userId) {
-            notify('Please select a user', 'warning', 2000);
+        if (!assignForm.userId || !assignForm.role) {
+            notify('Please select a user and role', 'warning', 2000);
             return;
         }
         try {
@@ -309,146 +306,81 @@ export default function OrderManagerPage() {
         }
     }, [selectedOrder, discountForm, loadOrders, loadOrderDetail, closePopover]);
 
+    // Get the selected transition's target status for contextual fields
+    const selectedTransition = transitions.find(t => t.toStatusId === statusForm.statusId);
+    const targetStatusName = selectedTransition?.toStatus?.name?.toLowerCase() || '';
+
     // Build toolbar items
     const toolbarItems = [];
 
-    // --- Order Actions group ---
     if (hasPermission('Orders.Create')) {
         toolbarItems.push({
-            location: 'before',
-            widget: 'dxButton',
-            options: {
-                icon: 'add',
-                text: 'New Order',
-                type: 'default',
-                stylingMode: 'contained',
-                elementAttr: { id: 'btn-new-order' },
-                onClick: () => handleToolbarClick('new-order', 'btn-new-order'),
-            },
+            location: 'before', widget: 'dxButton',
+            options: { icon: 'add', text: 'New Order', type: 'default', stylingMode: 'contained', elementAttr: { id: 'btn-new-order' }, onClick: () => handleToolbarClick('new-order') },
         });
     }
     if (hasPermission('Orders.Edit')) {
         toolbarItems.push({
-            location: 'before',
-            widget: 'dxButton',
-            options: {
-                icon: 'edit',
-                text: 'Edit Order',
-                elementAttr: { id: 'btn-edit-order' },
-                onClick: () => handleToolbarClick('edit-order', 'btn-edit-order'),
-            },
+            location: 'before', widget: 'dxButton',
+            options: { icon: 'edit', text: 'Edit Order', elementAttr: { id: 'btn-edit-order' }, onClick: () => handleToolbarClick('edit-order') },
         });
     }
     if (hasPermission('Orders.Delete')) {
         toolbarItems.push({
-            location: 'before',
-            widget: 'dxButton',
-            options: {
-                icon: 'trash',
-                text: 'Delete Order',
-                type: 'danger',
-                elementAttr: { id: 'btn-delete-order' },
-                onClick: () => handleToolbarClick('delete-order', 'btn-delete-order'),
-            },
+            location: 'before', widget: 'dxButton',
+            options: { icon: 'trash', text: 'Delete Order', type: 'danger', elementAttr: { id: 'btn-delete-order' }, onClick: () => handleToolbarClick('delete-order') },
         });
     }
 
-    // Separator
     toolbarItems.push({ location: 'before', locateInMenu: 'never', html: '<span class="toolbar-separator"></span>' });
 
-    // --- Status Flow group ---
     if (hasPermission('Orders.UpdateStatus')) {
+        // Only show "Mark as Filled" when a Ready transition is available
+        if (canMarkFilled && selectedOrder) {
+            toolbarItems.push({
+                location: 'before', widget: 'dxButton',
+                options: { icon: 'check', text: 'Mark as Filled', elementAttr: { id: 'btn-mark-filled' }, onClick: () => handleToolbarClick('mark-filled') },
+            });
+        }
         toolbarItems.push({
-            location: 'before',
-            widget: 'dxButton',
-            options: {
-                icon: 'check',
-                text: 'Mark as Filled',
-                elementAttr: { id: 'btn-mark-filled' },
-                onClick: () => handleToolbarClick('mark-filled', 'btn-mark-filled'),
-            },
-        });
-        toolbarItems.push({
-            location: 'before',
-            widget: 'dxButton',
-            options: {
-                icon: 'refresh',
-                text: 'Change Status',
-                elementAttr: { id: 'btn-change-status' },
-                onClick: () => handleToolbarClick('change-status', 'btn-change-status'),
-            },
+            location: 'before', widget: 'dxButton',
+            options: { icon: 'refresh', text: 'Change Status', elementAttr: { id: 'btn-change-status' }, onClick: () => handleToolbarClick('change-status') },
         });
     }
 
-    // Separator
     toolbarItems.push({ location: 'before', locateInMenu: 'never', html: '<span class="toolbar-separator"></span>' });
 
-    // --- Assignments group ---
     if (hasPermission('Orders.Assign')) {
         toolbarItems.push({
-            location: 'before',
-            widget: 'dxButton',
-            options: {
-                icon: 'user',
-                text: 'Assign User',
-                elementAttr: { id: 'btn-assign-user' },
-                onClick: () => handleToolbarClick('assign-user', 'btn-assign-user'),
-            },
+            location: 'before', widget: 'dxButton',
+            options: { icon: 'user', text: 'Assign User', elementAttr: { id: 'btn-assign-user' }, onClick: () => handleToolbarClick('assign-user') },
         });
     }
 
-    // Separator
     toolbarItems.push({ location: 'before', locateInMenu: 'never', html: '<span class="toolbar-separator"></span>' });
 
-    // --- Finance group ---
     if (hasPermission('Orders.ApplyDiscount')) {
         toolbarItems.push({
-            location: 'before',
-            widget: 'dxButton',
-            options: {
-                icon: 'percent',
-                text: 'Apply Discount',
-                elementAttr: { id: 'btn-apply-discount' },
-                onClick: () => handleToolbarClick('apply-discount', 'btn-apply-discount'),
-            },
+            location: 'before', widget: 'dxButton',
+            options: { icon: 'percent', text: 'Apply Discount', elementAttr: { id: 'btn-apply-discount' }, onClick: () => handleToolbarClick('apply-discount') },
         });
     }
     if (hasPermission('Orders.View')) {
         toolbarItems.push({
-            location: 'before',
-            widget: 'dxButton',
-            options: {
-                icon: 'print',
-                text: 'Print Invoice',
-                elementAttr: { id: 'btn-print-invoice' },
-                onClick: () => handleToolbarClick('print-invoice', 'btn-print-invoice'),
-            },
+            location: 'before', widget: 'dxButton',
+            options: { icon: 'print', text: 'Print Invoice', elementAttr: { id: 'btn-print-invoice' }, onClick: () => handleToolbarClick('print-invoice') },
         });
     }
 
-    // Separator
     toolbarItems.push({ location: 'before', locateInMenu: 'never', html: '<span class="toolbar-separator"></span>' });
 
-    // --- View group (always visible) ---
     toolbarItems.push({
-        location: 'before',
-        widget: 'dxButton',
-        options: {
-            icon: 'refresh',
-            text: 'Refresh',
-            elementAttr: { id: 'btn-refresh' },
-            onClick: () => handleToolbarClick('refresh', 'btn-refresh'),
-        },
+        location: 'before', widget: 'dxButton',
+        options: { icon: 'refresh', text: 'Refresh', elementAttr: { id: 'btn-refresh' }, onClick: () => handleToolbarClick('refresh') },
     });
     toolbarItems.push({
-        location: 'before',
-        widget: 'dxButton',
-        options: {
-            icon: 'clock',
-            text: 'History',
-            elementAttr: { id: 'btn-history' },
-            onClick: () => handleToolbarClick('history', 'btn-history'),
-        },
+        location: 'before', widget: 'dxButton',
+        options: { icon: 'clock', text: 'History', elementAttr: { id: 'btn-history' }, onClick: () => handleToolbarClick('history') },
     });
 
     // Prepare detail data
@@ -473,32 +405,23 @@ export default function OrderManagerPage() {
           )
         : [];
 
+    // Find user display name for assignments
+    const getUserDisplay = (userId) => {
+        const u = users.find(u => u.id === userId);
+        return u ? u.email : userId;
+    };
+
     return (
         <div>
             <h2 style={{ margin: '0 0 12px' }}>Order Manager</h2>
 
             {/* Ribbon Toolbar */}
-            <div
-                style={{
-                    background: '#f8f9fa',
-                    borderBottom: '1px solid #ddd',
-                    padding: '6px 12px',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-                    marginBottom: 16,
-                    borderRadius: '4px 4px 0 0',
-                }}
-            >
+            <div style={{
+                background: '#f8f9fa', borderBottom: '1px solid #ddd', padding: '6px 12px',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.08)', marginBottom: 16, borderRadius: '4px 4px 0 0',
+            }}>
                 <Toolbar items={toolbarItems} />
-                <style>{`
-                    .toolbar-separator {
-                        display: inline-block;
-                        width: 1px;
-                        height: 28px;
-                        background: #ccc;
-                        margin: 0 4px;
-                        vertical-align: middle;
-                    }
-                `}</style>
+                <style>{`.toolbar-separator { display: inline-block; width: 1px; height: 28px; background: #ccc; margin: 0 4px; vertical-align: middle; }`}</style>
             </div>
 
             {/* Orders DataGrid */}
@@ -508,6 +431,7 @@ export default function OrderManagerPage() {
                 keyExpr="id"
                 showBorders
                 columnAutoWidth
+                width="100%"
                 hoverStateEnabled
                 onSelectionChanged={onSelectionChanged}
                 noDataText={loading ? 'Loading...' : 'No orders found'}
@@ -520,52 +444,15 @@ export default function OrderManagerPage() {
                 <Column dataField="id" caption="ID" width={70} sortOrder="desc" />
                 <Column dataField="customerName" caption="Customer" />
                 <Column dataField="orderType" caption="Type" width={100} />
-                <Column
-                    dataField="currentStatus"
-                    caption="Status"
-                    width={130}
-                    cellRender={StatusBadge}
-                />
-                <Column
-                    dataField="lineItemCount"
-                    caption="Items"
-                    width={70}
-                    dataType="number"
-                />
-                <Column
-                    dataField="totalAmount"
-                    caption="Total"
-                    dataType="number"
-                    format="currency"
-                    width={100}
-                />
-                <Column
-                    dataField="createdAt"
-                    caption="Created"
-                    dataType="datetime"
-                    format="yyyy-MM-dd HH:mm"
-                    width={160}
-                />
-                <Column
-                    dataField="updatedAt"
-                    caption="Updated"
-                    dataType="datetime"
-                    format="yyyy-MM-dd HH:mm"
-                    width={160}
-                />
+                <Column dataField="currentStatus" caption="Status" width={130} cellRender={StatusBadge} />
+                <Column dataField="lineItemCount" caption="Items" width={70} dataType="number" />
+                <Column dataField="totalAmount" caption="Total" dataType="number" format="currency" width={100} />
+                <Column dataField="createdAt" caption="Created" dataType="datetime" format="yyyy-MM-dd HH:mm" width={160} />
+                <Column dataField="updatedAt" caption="Updated" dataType="datetime" format="yyyy-MM-dd HH:mm" width={160} />
             </DataGrid>
 
-            {/* Popovers */}
             {/* Edit Order Popover */}
-            <Popover
-                target="#btn-edit-order"
-                visible={popoverType === 'edit-order'}
-                onHiding={closePopover}
-                shading={false}
-                showTitle={true}
-                title="Edit Order"
-                width={450}
-            >
+            <Popover target="#btn-edit-order" visible={popoverType === 'edit-order'} onHiding={closePopover} shading={false} showTitle title="Edit Order" width={450}>
                 <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <TextBox value={editForm.customerName} onValueChanged={(e) => setEditForm(f => ({ ...f, customerName: e.value }))} placeholder="Customer Name" label="Customer Name" labelMode="floating" />
                     <TextBox value={editForm.customerPhone} onValueChanged={(e) => setEditForm(f => ({ ...f, customerPhone: e.value }))} placeholder="Phone" label="Phone" labelMode="floating" />
@@ -579,19 +466,9 @@ export default function OrderManagerPage() {
             </Popover>
 
             {/* Delete Order Popover */}
-            <Popover
-                target="#btn-delete-order"
-                visible={popoverType === 'delete-order'}
-                onHiding={closePopover}
-                shading={false}
-                showTitle={true}
-                title="Delete Order"
-                width={300}
-            >
+            <Popover target="#btn-delete-order" visible={popoverType === 'delete-order'} onHiding={closePopover} shading={false} showTitle title="Delete Order" width={300}>
                 <div style={{ padding: 12 }}>
-                    <p style={{ margin: '0 0 12px' }}>
-                        Are you sure you want to delete Order #{selectedOrder?.id}? This will cancel the order.
-                    </p>
+                    <p style={{ margin: '0 0 12px' }}>Are you sure you want to delete Order #{selectedOrder?.id}? This will cancel the order.</p>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                         <Button text="Cancel" stylingMode="outlined" onClick={closePopover} />
                         <Button text="Delete" type="danger" stylingMode="contained" onClick={handleDeleteConfirm} />
@@ -600,15 +477,7 @@ export default function OrderManagerPage() {
             </Popover>
 
             {/* Change Status Popover */}
-            <Popover
-                target="#btn-change-status"
-                visible={popoverType === 'change-status'}
-                onHiding={closePopover}
-                shading={false}
-                showTitle={true}
-                title="Change Status"
-                width={350}
-            >
+            <Popover target="#btn-change-status" visible={popoverType === 'change-status'} onHiding={closePopover} shading={false} showTitle title="Change Status" width={400}>
                 <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <SelectBox
                         items={transitions}
@@ -620,21 +489,53 @@ export default function OrderManagerPage() {
                         labelMode="floating"
                         placeholder="Select status..."
                     />
-                    <TextBox value={statusForm.notes} onValueChanged={(e) => setStatusForm(f => ({ ...f, notes: e.value }))} label="Notes (optional)" labelMode="floating" />
-                    <Button text="Update Status" type="default" stylingMode="contained" onClick={handleChangeStatus} />
+                    {targetStatusName === 'outfordelivery' && (
+                        <TextBox
+                            value={statusForm.notes}
+                            onValueChanged={(e) => setStatusForm(f => ({ ...f, notes: e.value }))}
+                            label="Driver / Vehicle Info"
+                            labelMode="floating"
+                            placeholder="e.g. Driver name, vehicle plate..."
+                        />
+                    )}
+                    {targetStatusName === 'cancelled' && (
+                        <TextArea
+                            value={statusForm.notes}
+                            onValueChanged={(e) => setStatusForm(f => ({ ...f, notes: e.value }))}
+                            label="Cancellation Reason (required)"
+                            labelMode="floating"
+                            height={60}
+                        />
+                    )}
+                    {targetStatusName === 'delivered' && (
+                        <TextBox
+                            value={statusForm.notes}
+                            onValueChanged={(e) => setStatusForm(f => ({ ...f, notes: e.value }))}
+                            label="Delivery Confirmation Notes"
+                            labelMode="floating"
+                            placeholder="e.g. Left at door, signed by..."
+                        />
+                    )}
+                    {!['outfordelivery', 'cancelled', 'delivered'].includes(targetStatusName) && (
+                        <TextBox
+                            value={statusForm.notes}
+                            onValueChanged={(e) => setStatusForm(f => ({ ...f, notes: e.value }))}
+                            label="Notes (optional)"
+                            labelMode="floating"
+                        />
+                    )}
+                    <Button
+                        text={targetStatusName === 'cancelled' ? 'Cancel Order' : 'Update Status'}
+                        type={targetStatusName === 'cancelled' ? 'danger' : 'default'}
+                        stylingMode="contained"
+                        onClick={handleChangeStatus}
+                        disabled={targetStatusName === 'cancelled' && !statusForm.notes}
+                    />
                 </div>
             </Popover>
 
             {/* Mark as Filled Popover */}
-            <Popover
-                target="#btn-mark-filled"
-                visible={popoverType === 'mark-filled'}
-                onHiding={closePopover}
-                shading={false}
-                showTitle={true}
-                title="Mark as Filled"
-                width={300}
-            >
+            <Popover target="#btn-mark-filled" visible={popoverType === 'mark-filled'} onHiding={closePopover} shading={false} showTitle title="Mark as Filled" width={300}>
                 <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <p style={{ margin: 0 }}>Mark Order #{selectedOrder?.id} as Ready/Filled?</p>
                     <TextBox value={filledNotes} onValueChanged={(e) => setFilledNotes(e.value)} label="Notes (optional)" labelMode="floating" />
@@ -643,15 +544,7 @@ export default function OrderManagerPage() {
             </Popover>
 
             {/* Assign User Popover */}
-            <Popover
-                target="#btn-assign-user"
-                visible={popoverType === 'assign-user'}
-                onHiding={closePopover}
-                shading={false}
-                showTitle={true}
-                title="Assign User"
-                width={400}
-            >
+            <Popover target="#btn-assign-user" visible={popoverType === 'assign-user'} onHiding={closePopover} shading={false} showTitle title="Assign User" width={400}>
                 <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <SelectBox
                         items={users}
@@ -662,23 +555,22 @@ export default function OrderManagerPage() {
                         label="User"
                         labelMode="floating"
                         placeholder="Select user..."
-                        searchEnabled={true}
+                        searchEnabled
                     />
-                    <TextBox value={assignForm.role} onValueChanged={(e) => setAssignForm(f => ({ ...f, role: e.value }))} label="Role" labelMode="floating" placeholder="e.g. Driver, Cashier" />
+                    <SelectBox
+                        items={ASSIGNMENT_ROLES}
+                        value={assignForm.role}
+                        onValueChanged={(e) => setAssignForm(f => ({ ...f, role: e.value }))}
+                        label="Role"
+                        labelMode="floating"
+                        placeholder="Select role..."
+                    />
                     <Button text="Assign" type="default" stylingMode="contained" onClick={handleAssignUser} />
                 </div>
             </Popover>
 
             {/* Apply Discount Popover */}
-            <Popover
-                target="#btn-apply-discount"
-                visible={popoverType === 'apply-discount'}
-                onHiding={closePopover}
-                shading={false}
-                showTitle={true}
-                title="Apply Discount"
-                width={400}
-            >
+            <Popover target="#btn-apply-discount" visible={popoverType === 'apply-discount'} onHiding={closePopover} shading={false} showTitle title="Apply Discount" width={400}>
                 <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <SelectBox
                         items={selectedOrderDetail?.lineItems || []}
@@ -690,43 +582,24 @@ export default function OrderManagerPage() {
                         labelMode="floating"
                         placeholder="Select line item..."
                     />
-                    <SelectBox
-                        items={DISCOUNT_TYPES}
-                        value={discountForm.discountType}
-                        onValueChanged={(e) => setDiscountForm(f => ({ ...f, discountType: e.value }))}
-                        label="Discount Type"
-                        labelMode="floating"
-                    />
-                    <NumberBox
-                        value={discountForm.discountValue}
-                        onValueChanged={(e) => setDiscountForm(f => ({ ...f, discountValue: e.value }))}
-                        label="Discount Value"
-                        labelMode="floating"
-                        min={0}
-                        format={discountForm.discountType === 'Percentage' ? "#0'%'" : '$ #,##0.00'}
-                    />
+                    <SelectBox items={DISCOUNT_TYPES} value={discountForm.discountType} onValueChanged={(e) => setDiscountForm(f => ({ ...f, discountType: e.value }))} label="Discount Type" labelMode="floating" />
+                    <NumberBox value={discountForm.discountValue} onValueChanged={(e) => setDiscountForm(f => ({ ...f, discountValue: e.value }))} label="Discount Value" labelMode="floating" min={0} format={discountForm.discountType === 'Percentage' ? "#0'%'" : '$ #,##0.00'} />
                     <TextBox value={discountForm.reason} onValueChanged={(e) => setDiscountForm(f => ({ ...f, reason: e.value }))} label="Reason" labelMode="floating" />
                     <Button text="Apply" type="default" stylingMode="contained" onClick={handleApplyDiscount} />
                 </div>
             </Popover>
 
             {/* Order History Panel */}
-            <OrderHistoryPanel
-                orderId={selectedOrder?.id}
-                visible={historyVisible}
-                onClose={() => setHistoryVisible(false)}
-            />
+            <OrderHistoryPanel orderId={selectedOrder?.id} visible={historyVisible} onClose={() => setHistoryVisible(false)} />
 
             {/* Invoice Preview Popup */}
             <InvoicePreview order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
 
             {/* Detail Panel */}
             <div style={{
-                marginTop: 16,
-                padding: selectedOrderDetail ? 16 : 24,
-                borderTop: '3px solid #337ab7',
-                background: '#fafbfc',
-                borderRadius: '0 0 4px 4px',
+                marginTop: 16, padding: selectedOrderDetail ? 20 : 24,
+                border: '1px solid #ddd', borderTop: '3px solid #337ab7',
+                background: '#fafbfc', borderRadius: '0 0 4px 4px',
             }}>
             {!selectedOrderDetail ? (
                 <p style={{ color: '#999', margin: 0, textAlign: 'center', fontStyle: 'italic' }}>
@@ -735,7 +608,7 @@ export default function OrderManagerPage() {
             ) : (
                 <>
                     {/* Header */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16, flexWrap: 'wrap' }}>
                         <h3 style={{ margin: 0 }}>Order #{selectedOrderDetail.id}</h3>
                         <StatusBadge
                             value={selectedOrderDetail.currentStatus?.name || 'Unknown'}
@@ -748,23 +621,22 @@ export default function OrderManagerPage() {
                     </div>
 
                     {/* Customer Info */}
-                    <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap', marginBottom: 16, padding: '8px 0', borderBottom: '1px solid #e8e8e8' }}>
+                    <div style={{
+                        display: 'flex', gap: 32, flexWrap: 'wrap', marginBottom: 16,
+                        padding: '12px 16px', background: '#fff', border: '1px solid #e8e8e8', borderRadius: 4,
+                    }}>
                         {selectedOrderDetail.customerName && <div><strong>Name:</strong> {selectedOrderDetail.customerName}</div>}
                         {selectedOrderDetail.customerPhone && <div><strong>Phone:</strong> {selectedOrderDetail.customerPhone}</div>}
                         {selectedOrderDetail.customerAddress && <div><strong>Address:</strong> {selectedOrderDetail.customerAddress}</div>}
-                        {selectedOrderDetail.notes && <div><strong>Notes:</strong> {selectedOrderDetail.notes}</div>}
+                        {selectedOrderDetail.notes && <div style={{ flexBasis: '100%' }}><strong>Notes:</strong> {selectedOrderDetail.notes}</div>}
                     </div>
 
                     {/* Line Items */}
-                    <div style={{ marginBottom: 16 }}>
-                        <DataGrid
-                            dataSource={lineItems}
-                            keyExpr="id"
-                            showBorders
-                            columnAutoWidth
-                            showColumnLines={false}
-                            rowAlternationEnabled
-                        >
+                    <div style={{ marginBottom: 16, background: '#fff', border: '1px solid #e8e8e8', borderRadius: 4, overflow: 'hidden' }}>
+                        <div style={{ padding: '8px 16px', background: '#f0f0f0', borderBottom: '1px solid #e8e8e8', fontWeight: 600, fontSize: 13, textTransform: 'uppercase', color: '#555' }}>
+                            Line Items
+                        </div>
+                        <DataGrid dataSource={lineItems} keyExpr="id" showBorders={false} columnAutoWidth showColumnLines={false} rowAlternationEnabled>
                             <Paging enabled={false} />
                             <Column dataField="menuItemName" caption="Item" />
                             <Column dataField="variationName" caption="Variation" />
@@ -777,12 +649,12 @@ export default function OrderManagerPage() {
                         </DataGrid>
                     </div>
 
-                    {/* Bottom row: Totals, Status History, Assignments side by side */}
-                    <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
+                    {/* Bottom row: Totals, Status History, Assignments */}
+                    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                         {/* Totals */}
-                        <div style={{ minWidth: 200 }}>
-                            <h4 style={{ margin: '0 0 8px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Totals</h4>
-                            <table style={{ borderCollapse: 'collapse' }}>
+                        <div style={{ flex: '0 0 220px', background: '#fff', border: '1px solid #e8e8e8', borderRadius: 4, padding: 16 }}>
+                            <h4 style={{ margin: '0 0 10px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Totals</h4>
+                            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
                                 <tbody>
                                     {[
                                         ['SubTotal', selectedOrderDetail.subTotal],
@@ -791,21 +663,21 @@ export default function OrderManagerPage() {
                                         ['Delivery', selectedOrderDetail.deliveryFee],
                                     ].map(([label, val]) => (
                                         <tr key={label}>
-                                            <td style={{ padding: '2px 12px 2px 0', color: '#555', fontSize: 13 }}>{label}:</td>
+                                            <td style={{ padding: '3px 0', color: '#555', fontSize: 13 }}>{label}:</td>
                                             <td style={{ textAlign: 'right', fontSize: 13 }}>${(val ?? 0).toFixed(2)}</td>
                                         </tr>
                                     ))}
                                     <tr style={{ fontWeight: 700, borderTop: '2px solid #333' }}>
-                                        <td style={{ padding: '4px 12px 2px 0' }}>Total:</td>
-                                        <td style={{ textAlign: 'right', paddingTop: 4 }}>${(selectedOrderDetail.totalAmount ?? 0).toFixed(2)}</td>
+                                        <td style={{ paddingTop: 6 }}>Total:</td>
+                                        <td style={{ textAlign: 'right', paddingTop: 6 }}>${(selectedOrderDetail.totalAmount ?? 0).toFixed(2)}</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
 
-                        {/* Status History (last 5) */}
-                        <div style={{ minWidth: 220, flex: 1 }}>
-                            <h4 style={{ margin: '0 0 8px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Status History</h4>
+                        {/* Status History */}
+                        <div style={{ flex: 1, minWidth: 240, background: '#fff', border: '1px solid #e8e8e8', borderRadius: 4, padding: 16 }}>
+                            <h4 style={{ margin: '0 0 10px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Status History</h4>
                             {statusHistory.length > 0 ? (
                                 <div style={{ borderLeft: '3px solid #337ab7', paddingLeft: 12 }}>
                                     {statusHistory.slice(-5).map((sh, i) => (
@@ -815,8 +687,8 @@ export default function OrderManagerPage() {
                                             </span>
                                             <span style={{ fontSize: 12, color: '#888', marginLeft: 8 }}>
                                                 {new Date(sh.changedAt || sh.createdAt).toLocaleString()}
-                                                {sh.changedByUserId && <span> &mdash; {sh.changedByUserId}</span>}
                                             </span>
+                                            {sh.notes && <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{sh.notes}</div>}
                                         </div>
                                     ))}
                                 </div>
@@ -826,16 +698,16 @@ export default function OrderManagerPage() {
                         </div>
 
                         {/* Assignments */}
-                        <div style={{ minWidth: 200 }}>
-                            <h4 style={{ margin: '0 0 8px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Assignments</h4>
+                        <div style={{ flex: '0 0 240px', background: '#fff', border: '1px solid #e8e8e8', borderRadius: 4, padding: 16 }}>
+                            <h4 style={{ margin: '0 0 10px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Assignments</h4>
                             {activeAssignments.length > 0 ? (
                                 <div>
                                     {activeAssignments.map((a) => (
-                                        <div key={a.id} style={{ marginBottom: 4, fontSize: 13 }}>
+                                        <div key={a.id} style={{ marginBottom: 6, fontSize: 13, padding: '4px 0', borderBottom: '1px solid #f0f0f0' }}>
                                             <strong>{a.role || 'Unspecified'}</strong>: {a.userId}
-                                            <span style={{ color: '#999', marginLeft: 8, fontSize: 12 }}>
+                                            <div style={{ color: '#999', fontSize: 12 }}>
                                                 {new Date(a.assignedAt).toLocaleString()}
-                                            </span>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>

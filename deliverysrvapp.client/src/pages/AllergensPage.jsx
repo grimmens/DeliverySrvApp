@@ -4,6 +4,7 @@ import DataGrid, {
     Editing,
     Paging,
     HeaderFilter,
+    SearchPanel,
 } from 'devextreme-react/data-grid';
 import { getAllergens, createAllergen, updateAllergen, deleteAllergen } from '../api/menuApi';
 import notify from 'devextreme/ui/notify';
@@ -68,22 +69,22 @@ export default function AllergensPage() {
                 keyExpr="id"
                 showBorders
                 columnAutoWidth
+                width="100%"
                 onRowInserting={onRowInserting}
                 onRowUpdating={onRowUpdating}
                 onRowRemoving={onRowRemoving}
             >
                 <Paging defaultPageSize={20} />
                 <HeaderFilter visible />
+                <SearchPanel visible placeholder="Search allergens..." />
                 <Editing
                     mode="row"
                     allowAdding
                     allowUpdating
                     allowDeleting
                 />
-                <Column dataField="id" allowEditing={false} width={70} formItem={{ visible: false }} />
-                <Column dataField="name" caption="Name">
-                    <Column.ValidationRule type="required" />
-                </Column>
+                <Column type="buttons" width={100} />
+                <Column dataField="name" caption="Name" validationRules={[{ type: 'required' }]} />
                 <Column dataField="icon" caption="Icon" />
             </DataGrid>
         </div>
