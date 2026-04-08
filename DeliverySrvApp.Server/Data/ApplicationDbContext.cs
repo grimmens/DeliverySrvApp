@@ -29,6 +29,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<OrderStatusTransition> OrderStatusTransitions => Set<OrderStatusTransition>();
     public DbSet<OrderUserAssignment> OrderUserAssignments => Set<OrderUserAssignment>();
+    public DbSet<OrderAuditLog> OrderAuditLogs => Set<OrderAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -251,6 +252,17 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
 
             entity.HasOne(e => e.Order)
                 .WithMany(o => o.UserAssignments)
+                .HasForeignKey(e => e.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OrderAuditLog>(entity =>
+        {
+            entity.Property(e => e.Action).HasMaxLength(100);
+            entity.Property(e => e.PerformedByUserId).HasMaxLength(450);
+
+            entity.HasOne(e => e.Order)
+                .WithMany(o => o.AuditLogs)
                 .HasForeignKey(e => e.OrderId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

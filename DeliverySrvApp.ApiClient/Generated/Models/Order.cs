@@ -14,6 +14,14 @@ namespace DeliverySrvApp.ApiClient.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The auditLogs property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public List<global::DeliverySrvApp.ApiClient.Models.OrderAuditLog>? AuditLogs { get; set; }
+#nullable restore
+#else
+        public List<global::DeliverySrvApp.ApiClient.Models.OrderAuditLog> AuditLogs { get; set; }
+#endif
         /// <summary>The createdAt property</summary>
         public DateTimeOffset? CreatedAt { get; set; }
         /// <summary>The currentStatus property</summary>
@@ -129,6 +137,7 @@ namespace DeliverySrvApp.ApiClient.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "auditLogs", n => { AuditLogs = n.GetCollectionOfObjectValues<global::DeliverySrvApp.ApiClient.Models.OrderAuditLog>(global::DeliverySrvApp.ApiClient.Models.OrderAuditLog.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "createdAt", n => { CreatedAt = n.GetDateTimeOffsetValue(); } },
                 { "currentStatus", n => { CurrentStatus = n.GetObjectValue<global::DeliverySrvApp.ApiClient.Models.OrderStatus>(global::DeliverySrvApp.ApiClient.Models.OrderStatus.CreateFromDiscriminatorValue); } },
                 { "currentStatusId", n => { CurrentStatusId = n.GetIntValue(); } },
@@ -156,6 +165,7 @@ namespace DeliverySrvApp.ApiClient.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteCollectionOfObjectValues<global::DeliverySrvApp.ApiClient.Models.OrderAuditLog>("auditLogs", AuditLogs);
             writer.WriteDateTimeOffsetValue("createdAt", CreatedAt);
             writer.WriteObjectValue<global::DeliverySrvApp.ApiClient.Models.OrderStatus>("currentStatus", CurrentStatus);
             writer.WriteIntValue("currentStatusId", CurrentStatusId);

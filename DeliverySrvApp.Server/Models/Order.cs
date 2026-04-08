@@ -21,4 +21,5 @@ public class Order
     public List<OrderLineItem> LineItems { get; set; } = [];
     public List<OrderStatusHistory> StatusHistory { get; set; } = [];
     public List<OrderUserAssignment> UserAssignments { get; set; } = [];
+    public List<OrderAuditLog> AuditLogs { get; set; } = [];
 }

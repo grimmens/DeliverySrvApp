@@ -304,6 +304,39 @@ namespace DeliverySrvApp.Server.Migrations
                     b.ToTable("Orders");
                 });
 
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.OrderAuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PerformedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("OrderAuditLogs");
+                });
+
             modelBuilder.Entity("DeliverySrvApp.Server.Models.OrderLineItem", b =>
                 {
                     b.Property<int>("Id")
@@ -834,6 +867,17 @@ namespace DeliverySrvApp.Server.Migrations
                     b.Navigation("CurrentStatus");
                 });
 
+            modelBuilder.Entity("DeliverySrvApp.Server.Models.OrderAuditLog", b =>
+                {
+                    b.HasOne("DeliverySrvApp.Server.Models.Order", "Order")
+                        .WithMany("AuditLogs")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("DeliverySrvApp.Server.Models.OrderLineItem", b =>
                 {
                     b.HasOne("DeliverySrvApp.Server.Models.MenuItem", "MenuItem")
@@ -1027,6 +1071,8 @@ namespace DeliverySrvApp.Server.Migrations
 
             modelBuilder.Entity("DeliverySrvApp.Server.Models.Order", b =>
                 {
+                    b.Navigation("AuditLogs");
+
                     b.Navigation("LineItems");
 
                     b.Navigation("StatusHistory");
