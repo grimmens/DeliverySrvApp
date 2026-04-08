@@ -54,15 +54,6 @@ function StatusBadge({ value, data }) {
     );
 }
 
-function Section({ title, children }) {
-    return (
-        <div style={{ marginBottom: 24 }}>
-            <h3 style={{ margin: '0 0 10px', borderBottom: '1px solid #ddd', paddingBottom: 6 }}>{title}</h3>
-            {children}
-        </div>
-    );
-}
-
 export default function OrderManagerPage() {
     const navigate = useNavigate();
     const { hasPermission } = useAuth();
@@ -730,123 +721,132 @@ export default function OrderManagerPage() {
             <InvoicePreview order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
 
             {/* Detail Panel */}
-            {selectedOrderDetail && (
-                <div style={{ marginTop: 20, padding: 16, border: '1px solid #ddd', borderRadius: 4, background: '#fafafa' }}>
+            <div style={{
+                marginTop: 16,
+                padding: selectedOrderDetail ? 16 : 24,
+                borderTop: '3px solid #337ab7',
+                background: '#fafbfc',
+                borderRadius: '0 0 4px 4px',
+            }}>
+            {!selectedOrderDetail ? (
+                <p style={{ color: '#999', margin: 0, textAlign: 'center', fontStyle: 'italic' }}>
+                    Select an order from the grid above to view details.
+                </p>
+            ) : (
+                <>
                     {/* Header */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14, flexWrap: 'wrap' }}>
                         <h3 style={{ margin: 0 }}>Order #{selectedOrderDetail.id}</h3>
                         <StatusBadge
                             value={selectedOrderDetail.currentStatus?.name || 'Unknown'}
                             data={{ currentStatusColor: selectedOrderDetail.currentStatus?.color }}
                         />
-                        <span style={{ color: '#666' }}>{selectedOrderDetail.orderType}</span>
+                        <span style={{ color: '#666', fontWeight: 500 }}>{selectedOrderDetail.orderType}</span>
                         <span style={{ color: '#999', fontSize: 13 }}>
                             Created: {new Date(selectedOrderDetail.createdAt).toLocaleString()}
                         </span>
                     </div>
 
                     {/* Customer Info */}
-                    <Section title="Customer">
-                        <div style={{ display: 'flex', gap: 30, flexWrap: 'wrap' }}>
-                            {selectedOrderDetail.customerName && <div><strong>Name:</strong> {selectedOrderDetail.customerName}</div>}
-                            {selectedOrderDetail.customerPhone && <div><strong>Phone:</strong> {selectedOrderDetail.customerPhone}</div>}
-                            {selectedOrderDetail.customerAddress && <div><strong>Address:</strong> {selectedOrderDetail.customerAddress}</div>}
-                            {selectedOrderDetail.notes && <div><strong>Notes:</strong> {selectedOrderDetail.notes}</div>}
-                        </div>
-                    </Section>
+                    <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap', marginBottom: 16, padding: '8px 0', borderBottom: '1px solid #e8e8e8' }}>
+                        {selectedOrderDetail.customerName && <div><strong>Name:</strong> {selectedOrderDetail.customerName}</div>}
+                        {selectedOrderDetail.customerPhone && <div><strong>Phone:</strong> {selectedOrderDetail.customerPhone}</div>}
+                        {selectedOrderDetail.customerAddress && <div><strong>Address:</strong> {selectedOrderDetail.customerAddress}</div>}
+                        {selectedOrderDetail.notes && <div><strong>Notes:</strong> {selectedOrderDetail.notes}</div>}
+                    </div>
 
                     {/* Line Items */}
-                    <Section title="Line Items">
+                    <div style={{ marginBottom: 16 }}>
                         <DataGrid
                             dataSource={lineItems}
                             keyExpr="id"
                             showBorders
                             columnAutoWidth
+                            showColumnLines={false}
+                            rowAlternationEnabled
                         >
-                            <Column dataField="menuItemName" caption="Menu Item" />
+                            <Paging enabled={false} />
+                            <Column dataField="menuItemName" caption="Item" />
                             <Column dataField="variationName" caption="Variation" />
-                            <Column dataField="quantity" caption="Qty" width={60} dataType="number" />
-                            <Column dataField="unitPrice" caption="Unit Price" dataType="number" format="currency" width={100} />
+                            <Column dataField="quantity" caption="Qty" width={50} dataType="number" />
+                            <Column dataField="unitPrice" caption="Price" dataType="number" format="currency" width={80} />
                             <Column dataField="sidesText" caption="Sides" />
                             <Column dataField="toppingsText" caption="Toppings" />
-                            <Column dataField="discountSum" caption="Discounts" dataType="number" format="currency" width={100} />
-                            <Column dataField="lineTotal" caption="Line Total" dataType="number" format="currency" width={110} />
-                            <Column dataField="specialInstructions" caption="Instructions" />
+                            <Column dataField="discountSum" caption="Discounts" dataType="number" format="currency" width={90} />
+                            <Column dataField="lineTotal" caption="Total" dataType="number" format="currency" width={90} />
                         </DataGrid>
-                    </Section>
+                    </div>
 
-                    {/* Order Totals */}
-                    <Section title="Order Totals">
-                        <table style={{ borderCollapse: 'collapse', minWidth: 250 }}>
-                            <tbody>
-                                {[
-                                    ['SubTotal', selectedOrderDetail.subTotal],
-                                    ['Discount Total', selectedOrderDetail.discountTotal],
-                                    ['Tax', selectedOrderDetail.taxAmount],
-                                    ['Delivery Fee', selectedOrderDetail.deliveryFee],
-                                ].map(([label, val]) => (
-                                    <tr key={label}>
-                                        <td style={{ padding: '4px 16px 4px 0', color: '#555' }}>{label}:</td>
-                                        <td style={{ textAlign: 'right' }}>${(val ?? 0).toFixed(2)}</td>
-                                    </tr>
-                                ))}
-                                <tr style={{ fontWeight: 700, borderTop: '2px solid #333' }}>
-                                    <td style={{ padding: '6px 16px 4px 0' }}>Total:</td>
-                                    <td style={{ textAlign: 'right', paddingTop: 6 }}>${(selectedOrderDetail.totalAmount ?? 0).toFixed(2)}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </Section>
-
-                    {/* Assignments */}
-                    <Section title="Assignments">
-                        {activeAssignments.length > 0 ? (
-                            <table style={{ borderCollapse: 'collapse', width: '100%', maxWidth: 500 }}>
-                                <thead>
-                                    <tr style={{ borderBottom: '1px solid #ddd', textAlign: 'left' }}>
-                                        <th style={{ padding: '6px 12px 6px 0' }}>User</th>
-                                        <th style={{ padding: '6px 12px 6px 0' }}>Role</th>
-                                        <th style={{ padding: '6px 12px 6px 0' }}>Assigned</th>
-                                    </tr>
-                                </thead>
+                    {/* Bottom row: Totals, Status History, Assignments side by side */}
+                    <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
+                        {/* Totals */}
+                        <div style={{ minWidth: 200 }}>
+                            <h4 style={{ margin: '0 0 8px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Totals</h4>
+                            <table style={{ borderCollapse: 'collapse' }}>
                                 <tbody>
-                                    {activeAssignments.map((a) => (
-                                        <tr key={a.id} style={{ borderBottom: '1px solid #eee' }}>
-                                            <td style={{ padding: '6px 12px 6px 0' }}>{a.userId}</td>
-                                            <td style={{ padding: '6px 12px 6px 0' }}>{a.role}</td>
-                                            <td style={{ padding: '6px 12px 6px 0' }}>{new Date(a.assignedAt).toLocaleString()}</td>
+                                    {[
+                                        ['SubTotal', selectedOrderDetail.subTotal],
+                                        ['Discounts', selectedOrderDetail.discountTotal],
+                                        ['Tax', selectedOrderDetail.taxAmount],
+                                        ['Delivery', selectedOrderDetail.deliveryFee],
+                                    ].map(([label, val]) => (
+                                        <tr key={label}>
+                                            <td style={{ padding: '2px 12px 2px 0', color: '#555', fontSize: 13 }}>{label}:</td>
+                                            <td style={{ textAlign: 'right', fontSize: 13 }}>${(val ?? 0).toFixed(2)}</td>
                                         </tr>
                                     ))}
+                                    <tr style={{ fontWeight: 700, borderTop: '2px solid #333' }}>
+                                        <td style={{ padding: '4px 12px 2px 0' }}>Total:</td>
+                                        <td style={{ textAlign: 'right', paddingTop: 4 }}>${(selectedOrderDetail.totalAmount ?? 0).toFixed(2)}</td>
+                                    </tr>
                                 </tbody>
                             </table>
-                        ) : (
-                            <p style={{ color: '#888', margin: 0 }}>No active assignments.</p>
-                        )}
-                    </Section>
+                        </div>
 
-                    {/* Status History */}
-                    <Section title="Status History">
-                        {statusHistory.length > 0 ? (
-                            <div style={{ borderLeft: '3px solid #337ab7', paddingLeft: 16 }}>
-                                {statusHistory.map((sh, i) => (
-                                    <div key={i} style={{ marginBottom: 12 }}>
-                                        <div style={{ fontWeight: 600 }}>
-                                            {sh.orderStatus?.name || `Status ${sh.orderStatusId}`}
+                        {/* Status History (last 5) */}
+                        <div style={{ minWidth: 220, flex: 1 }}>
+                            <h4 style={{ margin: '0 0 8px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Status History</h4>
+                            {statusHistory.length > 0 ? (
+                                <div style={{ borderLeft: '3px solid #337ab7', paddingLeft: 12 }}>
+                                    {statusHistory.slice(-5).map((sh, i) => (
+                                        <div key={i} style={{ marginBottom: 6 }}>
+                                            <span style={{ fontWeight: 600, fontSize: 13 }}>
+                                                {sh.orderStatus?.name || `Status ${sh.orderStatusId}`}
+                                            </span>
+                                            <span style={{ fontSize: 12, color: '#888', marginLeft: 8 }}>
+                                                {new Date(sh.changedAt || sh.createdAt).toLocaleString()}
+                                                {sh.changedByUserId && <span> &mdash; {sh.changedByUserId}</span>}
+                                            </span>
                                         </div>
-                                        <div style={{ fontSize: 12, color: '#888' }}>
-                                            {new Date(sh.changedAt || sh.createdAt).toLocaleString()}
-                                            {sh.changedByUserId && <span> &mdash; by {sh.changedByUserId}</span>}
+                                    ))}
+                                </div>
+                            ) : (
+                                <p style={{ color: '#888', margin: 0, fontSize: 13 }}>No status history.</p>
+                            )}
+                        </div>
+
+                        {/* Assignments */}
+                        <div style={{ minWidth: 200 }}>
+                            <h4 style={{ margin: '0 0 8px', fontSize: 13, textTransform: 'uppercase', color: '#666' }}>Assignments</h4>
+                            {activeAssignments.length > 0 ? (
+                                <div>
+                                    {activeAssignments.map((a) => (
+                                        <div key={a.id} style={{ marginBottom: 4, fontSize: 13 }}>
+                                            <strong>{a.role || 'Unspecified'}</strong>: {a.userId}
+                                            <span style={{ color: '#999', marginLeft: 8, fontSize: 12 }}>
+                                                {new Date(a.assignedAt).toLocaleString()}
+                                            </span>
                                         </div>
-                                        {sh.notes && <div style={{ fontSize: 13, color: '#555', marginTop: 2 }}>{sh.notes}</div>}
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <p style={{ color: '#888', margin: 0 }}>No status history.</p>
-                        )}
-                    </Section>
-                </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p style={{ color: '#888', margin: 0, fontSize: 13 }}>No active assignments.</p>
+                            )}
+                        </div>
+                    </div>
+                </>
             )}
+            </div>
         </div>
     );
 }
