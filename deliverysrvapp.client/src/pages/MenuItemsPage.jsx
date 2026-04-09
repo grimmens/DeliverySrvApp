@@ -11,6 +11,7 @@ import DataGrid, {
 } from 'devextreme-react/data-grid';
 import { Popup } from 'devextreme-react/popup';
 import { Form, SimpleItem, GroupItem } from 'devextreme-react/form';
+import { Button } from 'devextreme-react/button';
 import {
     getMenuItems, createMenuItem, updateMenuItem, deleteMenuItem,
     getToppings, getSides, getAllergens,
@@ -268,15 +269,7 @@ export default function MenuItemsPage() {
             </DataGrid>
 
             <div style={{ marginTop: 10 }}>
-                <button
-                    onClick={openCreate}
-                    style={{
-                        padding: '8px 20px', background: '#337ab7', color: '#fff',
-                        border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 14,
-                    }}
-                >
-                    + Add Menu Item
-                </button>
+                <Button text="+ Add Menu Item" type="default" stylingMode="contained" onClick={openCreate} />
             </div>
 
             <Popup
@@ -396,18 +389,8 @@ export default function MenuItemsPage() {
                     </DataGrid>
 
                     <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                        <button
-                            onClick={() => setPopupVisible(false)}
-                            style={{ padding: '8px 20px', borderRadius: 4, border: '1px solid #ccc', background: '#fff', cursor: 'pointer' }}
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            onClick={handleSave}
-                            style={{ padding: '8px 20px', borderRadius: 4, border: 'none', background: '#337ab7', color: '#fff', cursor: 'pointer' }}
-                        >
-                            Save
-                        </button>
+                        <Button text="Cancel" stylingMode="outlined" onClick={() => setPopupVisible(false)} />
+                        <Button text="Save" type="default" stylingMode="contained" onClick={handleSave} />
                     </div>
                 </div>
             </Popup>

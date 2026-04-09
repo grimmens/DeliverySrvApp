@@ -9,6 +9,7 @@ import DataGrid, {
 } from 'devextreme-react/data-grid';
 import { SelectBox } from 'devextreme-react/select-box';
 import { DateBox } from 'devextreme-react/date-box';
+import { Button } from 'devextreme-react/button';
 import { getOrders, getOrderStatuses } from '../api/orderApi';
 import { useAuth } from '../auth/AuthContext';
 import notify from 'devextreme/ui/notify';
@@ -102,20 +103,12 @@ export default function OrdersPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 15 }}>
                 <h2 style={{ margin: 0 }}>Orders</h2>
                 {hasPermission('Orders.Create') && (
-                    <button
+                    <Button
+                        text="+ New Order"
+                        type="default"
+                        stylingMode="contained"
                         onClick={() => navigate('/orders/new')}
-                        style={{
-                            padding: '8px 20px',
-                            background: '#337ab7',
-                            color: '#fff',
-                            border: 'none',
-                            borderRadius: 4,
-                            cursor: 'pointer',
-                            fontSize: 14,
-                        }}
-                    >
-                        + New Order
-                    </button>
+                    />
                 )}
             </div>
 

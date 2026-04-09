@@ -7,6 +7,7 @@ import DataGrid, {
 } from 'devextreme-react/data-grid';
 import { Popup } from 'devextreme-react/popup';
 import { Form, SimpleItem, GroupItem } from 'devextreme-react/form';
+import { Button } from 'devextreme-react/button';
 import { getUsers, createUser, updateUser, deleteUser } from '../api/authApi';
 import { useAuth } from '../auth/AuthContext';
 import notify from 'devextreme/ui/notify';
@@ -165,24 +166,10 @@ export default function UsersPage() {
                         cellRender={({ data }) => (
                             <span style={{ display: 'flex', gap: 6 }}>
                                 {canEdit && (
-                                    <button
-                                        onClick={() => openEdit(data)}
-                                        style={{
-                                            padding: '4px 12px', borderRadius: 4,
-                                            border: '1px solid #337ab7', background: '#fff',
-                                            color: '#337ab7', cursor: 'pointer', fontSize: 12,
-                                        }}
-                                    >Edit</button>
+                                    <Button text="Edit" type="default" stylingMode="outlined" onClick={() => openEdit(data)} />
                                 )}
                                 {canDelete && (
-                                    <button
-                                        onClick={() => confirmDelete(data)}
-                                        style={{
-                                            padding: '4px 12px', borderRadius: 4,
-                                            border: '1px solid #d9534f', background: '#fff',
-                                            color: '#d9534f', cursor: 'pointer', fontSize: 12,
-                                        }}
-                                    >Delete</button>
+                                    <Button text="Delete" type="danger" stylingMode="outlined" onClick={() => confirmDelete(data)} />
                                 )}
                             </span>
                         )}
@@ -192,13 +179,7 @@ export default function UsersPage() {
 
             {canCreate && (
                 <div style={{ marginTop: 10 }}>
-                    <button
-                        onClick={openCreate}
-                        style={{
-                            padding: '8px 20px', background: '#337ab7', color: '#fff',
-                            border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 14,
-                        }}
-                    >+ Add User</button>
+                    <Button text="+ Add User" type="default" stylingMode="contained" onClick={openCreate} />
                 </div>
             )}
 
@@ -252,14 +233,8 @@ export default function UsersPage() {
                     </div>
 
                     <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                        <button
-                            onClick={() => setPopupVisible(false)}
-                            style={{ padding: '8px 20px', borderRadius: 4, border: '1px solid #ccc', background: '#fff', cursor: 'pointer' }}
-                        >Cancel</button>
-                        <button
-                            onClick={handleSave}
-                            style={{ padding: '8px 20px', borderRadius: 4, border: 'none', background: '#337ab7', color: '#fff', cursor: 'pointer' }}
-                        >Save</button>
+                        <Button text="Cancel" stylingMode="outlined" onClick={() => setPopupVisible(false)} />
+                        <Button text="Save" type="default" stylingMode="contained" onClick={handleSave} />
                     </div>
                 </div>
             </Popup>
@@ -275,14 +250,8 @@ export default function UsersPage() {
                 <div style={{ padding: '10px' }}>
                     <p>Are you sure you want to delete user <strong>{userToDelete?.email}</strong>?</p>
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
-                        <button
-                            onClick={() => setConfirmVisible(false)}
-                            style={{ padding: '8px 20px', borderRadius: 4, border: '1px solid #ccc', background: '#fff', cursor: 'pointer' }}
-                        >Cancel</button>
-                        <button
-                            onClick={handleDelete}
-                            style={{ padding: '8px 20px', borderRadius: 4, border: 'none', background: '#d9534f', color: '#fff', cursor: 'pointer' }}
-                        >Delete</button>
+                        <Button text="Cancel" stylingMode="outlined" onClick={() => setConfirmVisible(false)} />
+                        <Button text="Delete" type="danger" stylingMode="contained" onClick={handleDelete} />
                     </div>
                 </div>
             </Popup>

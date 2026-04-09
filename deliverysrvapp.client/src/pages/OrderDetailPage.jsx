@@ -193,7 +193,7 @@ export default function OrderDetailPage() {
     }, [id, discountLineItemId, discountType, discountValue, discountReason, loadOrder]);
 
     if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>Loading...</div>;
-    if (!order) return <div style={{ padding: 40, textAlign: 'center' }}>Order not found. <button onClick={() => navigate('/orders')}>Back to Orders</button></div>;
+    if (!order) return <div style={{ padding: 40, textAlign: 'center' }}>Order not found. <Button text="Back to Orders" stylingMode="text" onClick={() => navigate('/orders')} /></div>;
 
     const lineItems = (order.lineItems || []).map((li) => ({
         ...li,
@@ -213,12 +213,11 @@ export default function OrderDetailPage() {
 
     return (
         <div>
-            <button
+            <Button
+                text="\u2190 Back to Orders"
+                stylingMode="text"
                 onClick={() => navigate('/orders')}
-                style={{ background: 'none', border: 'none', color: '#337ab7', cursor: 'pointer', padding: 0, marginBottom: 16, fontSize: 14 }}
-            >
-                &larr; Back to Orders
-            </button>
+            />
 
             {/* Header */}
             <div style={{
