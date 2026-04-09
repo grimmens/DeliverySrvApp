@@ -15,6 +15,7 @@ import { TextArea } from 'devextreme-react/text-area';
 import { SelectBox } from 'devextreme-react/select-box';
 import { NumberBox } from 'devextreme-react/number-box';
 import { Button } from 'devextreme-react/button';
+import { Tooltip } from 'devextreme-react/tooltip';
 import notify from 'devextreme/ui/notify';
 import {
     getOrders,
@@ -87,6 +88,8 @@ export default function OrderManagerPage() {
     const [hasGridFilter, setHasGridFilter] = useState(false);
     // Invoice preview state
     const [invoiceOrder, setInvoiceOrder] = useState(null);
+    // Keyboard shortcuts help tooltip
+    const [shortcutsTooltipVisible, setShortcutsTooltipVisible] = useState(false);
 
     const loadOrders = useCallback(async () => {
         try {
@@ -139,6 +142,58 @@ export default function OrderManagerPage() {
         const interval = setInterval(() => { loadOrders(); }, 30000);
         return () => clearInterval(interval);
     }, [loadOrders]);
+
+    // Keyboard shortcuts
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            // Allow Escape to close popovers/panels
+            if (e.key === 'Escape') {
+                if (popoverType) { setPopoverType(null); e.preventDefault(); return; }
+                if (historyVisible) { setHistoryVisible(false); e.preventDefault(); return; }
+                if (shortcutsTooltipVisible) { setShortcutsTooltipVisible(false); e.preventDefault(); return; }
+                if (invoiceOrder) { setInvoiceOrder(null); e.preventDefault(); return; }
+            }
+
+            // Skip other shortcuts when a popover/popup is open
+            if (popoverType || historyVisible || invoiceOrder) return;
+
+            // Skip when an input-like element is focused
+            const tag = document.activeElement?.tagName?.toLowerCase();
+            const isEditable = document.activeElement?.isContentEditable;
+            if (['input', 'textarea', 'select'].includes(tag) || isEditable) return;
+
+            switch (e.key) {
+                case 'n':
+                    if (hasPermission('Orders.Create')) {
+                        e.preventDefault();
+                        navigate('/orders/new');
+                    }
+                    break;
+                case 'r':
+                    e.preventDefault();
+                    loadOrders();
+                    if (selectedOrder) loadOrderDetail(selectedOrder.id);
+                    break;
+                case 'Delete':
+                    if (hasPermission('Orders.Delete') && selectedOrder) {
+                        e.preventDefault();
+                        openPopover('delete-order');
+                    }
+                    break;
+                case 'Escape':
+                    // Deselect current order when nothing else is open
+                    if (selectedOrder) {
+                        e.preventDefault();
+                        gridRef.current?.instance()?.deselectAll();
+                        setSelectedOrder(null);
+                        setSelectedOrderDetail(null);
+                    }
+                    break;
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [popoverType, historyVisible, invoiceOrder, shortcutsTooltipVisible, hasPermission, navigate, loadOrders, loadOrderDetail, selectedOrder, openPopover]);
 
     const onSelectionChanged = useCallback((e) => {
         const selected = e.selectedRowsData[0] || null;
@@ -407,6 +462,19 @@ export default function OrderManagerPage() {
         options: { icon: 'clock', text: 'History', elementAttr: { id: 'btn-history' }, onClick: () => handleToolbarClick('history') },
     });
 
+    toolbarItems.push({ location: 'before', locateInMenu: 'never', html: '<span class="toolbar-separator"></span>' });
+
+    toolbarItems.push({
+        location: 'before', widget: 'dxButton',
+        options: {
+            icon: 'info',
+            hint: 'Keyboard shortcuts',
+            stylingMode: 'text',
+            elementAttr: { id: 'btn-shortcuts-help' },
+            onClick: () => setShortcutsTooltipVisible(v => !v),
+        },
+    });
+
     // Prepare detail data
     const lineItems = selectedOrderDetail
         ? (selectedOrderDetail.lineItems || []).map((li) => ({
@@ -447,6 +515,27 @@ export default function OrderManagerPage() {
                 <Toolbar items={toolbarItems} />
                 <style>{`.toolbar-separator { display: inline-block; width: 1px; height: 28px; background: #ccc; margin: 0 4px; vertical-align: middle; }`}</style>
             </div>
+
+            {/* Keyboard Shortcuts Tooltip */}
+            <Tooltip
+                target="#btn-shortcuts-help"
+                visible={shortcutsTooltipVisible}
+                onHiding={() => setShortcutsTooltipVisible(false)}
+                hideOnOutsideClick
+                position="bottom"
+            >
+                <div style={{ padding: '8px 4px', fontSize: 13, lineHeight: 1.6 }}>
+                    <strong>Keyboard Shortcuts</strong>
+                    <table style={{ borderCollapse: 'collapse', marginTop: 4 }}>
+                        <tbody>
+                            {hasPermission('Orders.Create') && <tr><td style={{ paddingRight: 12 }}><kbd>N</kbd></td><td>New Order</td></tr>}
+                            <tr><td style={{ paddingRight: 12 }}><kbd>R</kbd></td><td>Refresh</td></tr>
+                            {hasPermission('Orders.Delete') && <tr><td style={{ paddingRight: 12 }}><kbd>Del</kbd></td><td>Delete selected order</td></tr>}
+                            <tr><td style={{ paddingRight: 12 }}><kbd>Esc</kbd></td><td>Deselect order</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </Tooltip>
 
             {/* Result count and clear filters */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13, color: '#666', marginBottom: 8 }}>
