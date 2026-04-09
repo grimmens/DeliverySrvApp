@@ -189,7 +189,12 @@ export default function MenuItemsPage() {
                 <Paging defaultPageSize={20} />
                 <HeaderFilter visible />
                 <SearchPanel visible placeholder="Search menu items..." />
-                <Editing mode="row" allowDeleting />
+                <Editing
+                    mode="row"
+                    allowDeleting
+                    confirmDelete
+                    texts={{ confirmDeleteMessage: 'Are you sure you want to delete this menu item?' }}
+                />
                 <Column
                     type="buttons"
                     width={120}

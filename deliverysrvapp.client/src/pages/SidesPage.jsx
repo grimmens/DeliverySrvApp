@@ -89,6 +89,8 @@ export default function SidesPage() {
                     allowAdding
                     allowUpdating
                     allowDeleting
+                    confirmDelete
+                    texts={{ confirmDeleteMessage: 'Are you sure you want to delete this side?' }}
                 />
                 <Column type="buttons" width={100} />
                 <Column dataField="name" caption="Name" validationRules={[{ type: 'required' }]} />
