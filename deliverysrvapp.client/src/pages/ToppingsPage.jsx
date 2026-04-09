@@ -76,6 +76,7 @@ export default function ToppingsPage() {
                 showBorders
                 columnAutoWidth
                 width="100%"
+                noDataText="No toppings yet. Click the + button to add one."
                 onRowInserting={onRowInserting}
                 onRowUpdating={onRowUpdating}
                 onRowRemoving={onRowRemoving}

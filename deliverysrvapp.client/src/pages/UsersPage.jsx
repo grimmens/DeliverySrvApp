@@ -125,6 +125,7 @@ export default function UsersPage() {
                 keyExpr="id"
                 showBorders
                 columnAutoWidth
+                noDataText="No users found."
             >
                 <Paging defaultPageSize={20} />
                 <HeaderFilter visible />

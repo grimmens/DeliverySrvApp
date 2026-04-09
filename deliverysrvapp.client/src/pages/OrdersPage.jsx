@@ -163,6 +163,7 @@ export default function OrdersPage() {
                 showBorders
                 columnAutoWidth
                 hoverStateEnabled
+                noDataText="No orders match your filters."
                 onRowClick={onRowClick}
                 style={{ cursor: 'pointer' }}
             >

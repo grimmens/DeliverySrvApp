@@ -182,6 +182,7 @@ export default function MenuItemsPage() {
                 columnAutoWidth
                 width="100%"
                 hoverStateEnabled
+                noDataText="No menu items yet. Click the + button to add one."
                 onRowExpanding={onRowExpanding}
                 onRowRemoving={onDelete}
             >

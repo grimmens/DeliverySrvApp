@@ -76,6 +76,7 @@ export default function SidesPage() {
                 showBorders
                 columnAutoWidth
                 width="100%"
+                noDataText="No sides yet. Click the + button to add one."
                 onRowInserting={onRowInserting}
                 onRowUpdating={onRowUpdating}
                 onRowRemoving={onRowRemoving}

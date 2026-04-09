@@ -76,6 +76,7 @@ export default function AllergensPage() {
                 showBorders
                 columnAutoWidth
                 width="100%"
+                noDataText="No allergens yet. Click the + button to add one."
                 onRowInserting={onRowInserting}
                 onRowUpdating={onRowUpdating}
                 onRowRemoving={onRowRemoving}
