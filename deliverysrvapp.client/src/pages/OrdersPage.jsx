@@ -147,6 +147,24 @@ export default function OrdersPage() {
                     showClearButton
                     width={200}
                 />
+                {(filterStatus || filterOrderType || filterFrom || filterTo) && (
+                    <Button
+                        text="Clear Filters"
+                        stylingMode="text"
+                        onClick={() => {
+                            setFilterStatus(null);
+                            setFilterOrderType(null);
+                            setFilterFrom(null);
+                            setFilterTo(null);
+                        }}
+                    />
+                )}
+            </div>
+
+            <div style={{ fontSize: 13, color: '#666', marginBottom: 8 }}>
+                {orders.length === 0
+                    ? 'No orders match your filters'
+                    : `Showing ${orders.length} order${orders.length !== 1 ? 's' : ''}`}
             </div>
 
             <DataGrid

@@ -81,6 +81,9 @@ export default function OrderManagerPage() {
     const [submitting, setSubmitting] = useState(false);
     // History panel state
     const [historyVisible, setHistoryVisible] = useState(false);
+    // Visible row count after grid filtering
+    const [visibleRowCount, setVisibleRowCount] = useState(0);
+    const [hasGridFilter, setHasGridFilter] = useState(false);
     // Invoice preview state
     const [invoiceOrder, setInvoiceOrder] = useState(null);
 
@@ -444,6 +447,24 @@ export default function OrderManagerPage() {
                 <style>{`.toolbar-separator { display: inline-block; width: 1px; height: 28px; background: #ccc; margin: 0 4px; vertical-align: middle; }`}</style>
             </div>
 
+            {/* Result count and clear filters */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13, color: '#666', marginBottom: 8 }}>
+                <span>
+                    {visibleRowCount === 0
+                        ? 'No orders match your filters'
+                        : `Showing ${visibleRowCount} order${visibleRowCount !== 1 ? 's' : ''}`}
+                </span>
+                {hasGridFilter && (
+                    <Button
+                        text="Clear Filters"
+                        stylingMode="text"
+                        onClick={() => {
+                            gridRef.current?.instance()?.clearFilter();
+                        }}
+                    />
+                )}
+            </div>
+
             {/* Orders DataGrid */}
             <DataGrid
                 ref={gridRef}
@@ -454,7 +475,13 @@ export default function OrderManagerPage() {
                 width="100%"
                 hoverStateEnabled
                 onSelectionChanged={onSelectionChanged}
-                noDataText={loading ? 'Loading...' : 'No orders found'}
+                onContentReady={(e) => {
+                    const instance = e.component;
+                    setVisibleRowCount(instance.totalCount() >= 0 ? instance.totalCount() : orders.length);
+                    const filter = instance.getCombinedFilter();
+                    setHasGridFilter(!!filter);
+                }}
+                noDataText={loading ? 'Loading...' : 'No orders match your filters'}
             >
                 <Selection mode="single" />
                 <Paging defaultPageSize={20} />
