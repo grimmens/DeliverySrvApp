@@ -75,11 +75,13 @@ export default function MenuItemsPage() {
     const [selectedToppingIds, setSelectedToppingIds] = useState([]);
     const [selectedSideIds, setSelectedSideIds] = useState([]);
     const [selectedAllergenIds, setSelectedAllergenIds] = useState([]);
+    const [loading, setLoading] = useState(true);
     const gridRef = useRef(null);
     const variationsGridRef = useRef(null);
 
     const load = useCallback(async () => {
         try {
+            setLoading(true);
             const [menuItems, tops, sds, algs] = await Promise.all([
                 getMenuItems(), getToppings(), getSides(), getAllergens(),
             ]);
@@ -89,6 +91,8 @@ export default function MenuItemsPage() {
             setAllergens(algs);
         } catch (e) {
             notify('Failed to load data: ' + e.message, 'error', 3000);
+        } finally {
+            setLoading(false);
         }
     }, []);
 
@@ -163,6 +167,8 @@ export default function MenuItemsPage() {
     const onRowExpanding = useCallback((e) => {
         e.component.collapseAll(-1);
     }, []);
+
+    if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>Loading...</div>;
 
     return (
         <div>

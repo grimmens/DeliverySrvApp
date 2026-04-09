@@ -27,11 +27,16 @@ export default function UsersPage() {
     const canEdit = hasPermission('Users.Edit');
     const canDelete = hasPermission('Users.Delete');
 
+    const [loading, setLoading] = useState(true);
+
     const load = useCallback(async () => {
         try {
+            setLoading(true);
             setUsers(await getUsers());
         } catch (e) {
             notify('Failed to load users: ' + e.message, 'error', 3000);
+        } finally {
+            setLoading(false);
         }
     }, []);
 
@@ -109,6 +114,8 @@ export default function UsersPage() {
             prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role]
         );
     }, []);
+
+    if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>Loading...</div>;
 
     return (
         <div>

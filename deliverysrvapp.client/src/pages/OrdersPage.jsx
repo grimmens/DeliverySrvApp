@@ -39,6 +39,7 @@ export default function OrdersPage() {
     const { hasPermission } = useAuth();
     const [orders, setOrders] = useState([]);
     const [statuses, setStatuses] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [filterStatus, setFilterStatus] = useState(null);
     const [filterOrderType, setFilterOrderType] = useState(null);
     const [filterFrom, setFilterFrom] = useState(null);
@@ -47,6 +48,7 @@ export default function OrdersPage() {
 
     const load = useCallback(async (statusId, orderType, from, to) => {
         try {
+            setLoading(true);
             const params = {};
             if (statusId) params.status = statusId;
             if (orderType) params.orderType = orderType;
@@ -55,6 +57,8 @@ export default function OrdersPage() {
             setOrders(await getOrders(Object.keys(params).length ? params : undefined));
         } catch (e) {
             notify('Failed to load orders: ' + e.message, 'error', 3000);
+        } finally {
+            setLoading(false);
         }
     }, []);
 
@@ -90,6 +94,8 @@ export default function OrdersPage() {
             navigate(`/orders/${e.data.id}`);
         }
     }, [navigate]);
+
+    if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>Loading...</div>;
 
     return (
         <div>

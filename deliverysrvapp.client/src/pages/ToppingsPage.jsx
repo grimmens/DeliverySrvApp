@@ -11,13 +11,17 @@ import notify from 'devextreme/ui/notify';
 
 export default function ToppingsPage() {
     const [toppings, setToppings] = useState([]);
+    const [loading, setLoading] = useState(true);
     const gridRef = useRef(null);
 
     const load = useCallback(async () => {
         try {
+            setLoading(true);
             setToppings(await getToppings());
         } catch (e) {
             notify('Failed to load toppings: ' + e.message, 'error', 3000);
+        } finally {
+            setLoading(false);
         }
     }, []);
 
@@ -59,6 +63,8 @@ export default function ToppingsPage() {
             }
         })();
     }, [load]);
+
+    if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#888' }}>Loading...</div>;
 
     return (
         <div>
