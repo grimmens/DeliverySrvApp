@@ -22,9 +22,13 @@ export default function NewOrderPage() {
     // Customer info
     const [customerName, setCustomerName] = useState('');
     const [customerPhone, setCustomerPhone] = useState('');
+    const [customerEmail, setCustomerEmail] = useState('');
     const [customerAddress, setCustomerAddress] = useState('');
     const [notes, setNotes] = useState('');
     const [orderType, setOrderType] = useState('Pickup');
+
+    // Validation
+    const [submitted, setSubmitted] = useState(false);
 
     // Line items
     const [lineItems, setLineItems] = useState([]);
@@ -43,6 +47,16 @@ export default function NewOrderPage() {
     const [itemQuantity, setItemQuantity] = useState(1);
 
     const [submitting, setSubmitting] = useState(false);
+
+    // Validation helpers
+    const validationErrors = useMemo(() => {
+        const errors = {};
+        if (!customerName.trim()) errors.customerName = 'Customer name is required';
+        if (orderType === 'Delivery' && !customerAddress.trim()) errors.customerAddress = 'Delivery address is required';
+        if (customerPhone.trim() && (customerPhone.replace(/\D/g, '').length < 7)) errors.customerPhone = 'Phone number must have at least 7 digits';
+        if (customerEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())) errors.customerEmail = 'Please enter a valid email address';
+        return errors;
+    }, [customerName, customerPhone, customerEmail, customerAddress, orderType]);
 
     useEffect(() => {
         Promise.all([getMenuItems(), getSides(), getToppings()])
@@ -214,16 +228,14 @@ export default function NewOrderPage() {
     const total = useMemo(() => +(subTotal + taxAmount + deliveryFee).toFixed(2), [subTotal, taxAmount, deliveryFee]);
 
     const handleSubmit = useCallback(async () => {
+        setSubmitted(true);
+
         if (lineItems.length === 0) {
             notify('Please add at least one item to the order.', 'warning', 3000);
             return;
         }
-        if (!customerName.trim()) {
-            notify('Customer name is required.', 'warning', 3000);
-            return;
-        }
-        if (orderType === 'Delivery' && !customerAddress.trim()) {
-            notify('Delivery address is required for delivery orders.', 'warning', 3000);
+        if (Object.keys(validationErrors).length > 0) {
+            notify('Please fix the errors in the form.', 'warning', 3000);
             return;
         }
 
@@ -255,7 +267,7 @@ export default function NewOrderPage() {
         } finally {
             setSubmitting(false);
         }
-    }, [lineItems, customerName, customerPhone, customerAddress, notes, orderType, deliveryFee, taxAmount, navigate]);
+    }, [lineItems, customerName, customerPhone, customerEmail, customerAddress, notes, orderType, deliveryFee, taxAmount, navigate, validationErrors]);
 
     return (
         <div style={{ maxWidth: 900, margin: '0 auto' }}>
@@ -278,17 +290,27 @@ export default function NewOrderPage() {
                 <div style={fieldRow}>
                     <div style={fieldStyle}>
                         <label style={labelStyle}>Name *</label>
-                        <TextBox value={customerName} onValueChanged={e => setCustomerName(e.value)} placeholder="Customer name" />
+                        <TextBox value={customerName} onValueChanged={e => setCustomerName(e.value)} placeholder="Customer name" isValid={!(submitted && validationErrors.customerName)} />
+                        {submitted && validationErrors.customerName && <div style={errorStyle}>{validationErrors.customerName}</div>}
                     </div>
                     <div style={fieldStyle}>
                         <label style={labelStyle}>Phone</label>
-                        <TextBox value={customerPhone} onValueChanged={e => setCustomerPhone(e.value)} placeholder="Phone number" />
+                        <TextBox value={customerPhone} onValueChanged={e => setCustomerPhone(e.value)} placeholder="Phone number" isValid={!(submitted && validationErrors.customerPhone)} />
+                        {submitted && validationErrors.customerPhone && <div style={errorStyle}>{validationErrors.customerPhone}</div>}
+                    </div>
+                </div>
+                <div style={fieldRow}>
+                    <div style={fieldStyle}>
+                        <label style={labelStyle}>Email</label>
+                        <TextBox value={customerEmail} onValueChanged={e => setCustomerEmail(e.value)} placeholder="Email address" mode="email" isValid={!(submitted && validationErrors.customerEmail)} />
+                        {submitted && validationErrors.customerEmail && <div style={errorStyle}>{validationErrors.customerEmail}</div>}
                     </div>
                 </div>
                 {orderType === 'Delivery' && (
                     <div style={{ marginTop: 10 }}>
                         <label style={labelStyle}>Delivery Address *</label>
-                        <TextBox value={customerAddress} onValueChanged={e => setCustomerAddress(e.value)} placeholder="Delivery address" />
+                        <TextBox value={customerAddress} onValueChanged={e => setCustomerAddress(e.value)} placeholder="Delivery address" isValid={!(submitted && validationErrors.customerAddress)} />
+                        {submitted && validationErrors.customerAddress && <div style={errorStyle}>{validationErrors.customerAddress}</div>}
                     </div>
                 )}
                 <div style={{ marginTop: 10 }}>
@@ -496,3 +518,4 @@ const fieldStyle = { flex: 1 };
 const lineItemStyle = { background: '#fff', border: '1px solid #ddd', borderRadius: 4, padding: 12, marginTop: 10 };
 const subDetailStyle = { fontSize: 12, color: '#666', marginTop: 2 };
 const summaryRow = { display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: 15 };
+const errorStyle = { color: '#d9534f', fontSize: 12, marginTop: 2 };
