@@ -3,6 +3,7 @@ import { Popup } from 'devextreme-react/popup';
 import DataGrid, { Column, Sorting } from 'devextreme-react/data-grid';
 import { Button } from 'devextreme-react/button';
 import { getOrderHistory } from '../api/orderApi';
+import { formatDateTime } from '../utils/dateFormat';
 
 const ACTION_ICONS = {
     Created: 'add',
@@ -25,7 +26,7 @@ function ActionCell({ data }) {
 }
 
 function DateCell({ value }) {
-    return value ? new Date(value).toLocaleString() : '';
+    return formatDateTime(value);
 }
 
 export default function OrderHistoryPanel({ orderId, visible, onClose }) {

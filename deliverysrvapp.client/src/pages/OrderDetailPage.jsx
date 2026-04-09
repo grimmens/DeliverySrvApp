@@ -18,6 +18,7 @@ import {
 } from '../api/orderApi';
 import { getUsers } from '../api/authApi';
 import { useAuth } from '../auth/AuthContext';
+import { formatDateTime } from '../utils/dateFormat';
 
 const ASSIGNMENT_ROLES = ['Driver', 'Cashier', 'Manager', 'Preparer'];
 
@@ -228,7 +229,7 @@ export default function OrderDetailPage() {
                 <StatusBadge name={order.currentStatus?.name || 'Unknown'} color={order.currentStatus?.color} />
                 <span style={{ color: '#666', fontWeight: 500 }}>{order.orderType}</span>
                 <span style={{ color: '#999', fontSize: 13 }}>
-                    Created: {new Date(order.createdAt).toLocaleString()}
+                    Created: {formatDateTime(order.createdAt)}
                 </span>
             </div>
 
@@ -321,7 +322,7 @@ export default function OrderDetailPage() {
                                 <tr key={a.id} style={{ borderBottom: '1px solid #eee' }}>
                                     <td style={{ padding: '8px 12px 8px 0' }}>{a.userId}</td>
                                     <td style={{ padding: '8px 12px 8px 0' }}>{a.role}</td>
-                                    <td style={{ padding: '8px 12px 8px 0' }}>{new Date(a.assignedAt).toLocaleString()}</td>
+                                    <td style={{ padding: '8px 12px 8px 0' }}>{formatDateTime(a.assignedAt)}</td>
                                     {hasPermission('Orders.Assign') && (
                                         <td>
                                             <Button text="Unassign" type="danger" stylingMode="text" onClick={() => handleUnassign(a.id)} />
@@ -349,7 +350,7 @@ export default function OrderDetailPage() {
                                     {sh.orderStatus?.name || `Status ${sh.orderStatusId}`}
                                 </div>
                                 <div style={{ fontSize: 12, color: '#888' }}>
-                                    {new Date(sh.changedAt || sh.createdAt).toLocaleString()}
+                                    {formatDateTime(sh.changedAt || sh.createdAt)}
                                     {sh.changedByUserId && <span> &mdash; by {sh.changedByUserId}</span>}
                                 </div>
                                 {sh.notes && <div style={{ fontSize: 13, color: '#555', marginTop: 4 }}>{sh.notes}</div>}

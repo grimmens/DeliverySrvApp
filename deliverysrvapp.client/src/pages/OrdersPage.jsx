@@ -13,6 +13,7 @@ import { Button } from 'devextreme-react/button';
 import { getOrders, getOrderStatuses } from '../api/orderApi';
 import { useAuth } from '../auth/AuthContext';
 import notify from 'devextreme/ui/notify';
+import { formatDateTime } from '../utils/dateFormat';
 
 const orderTypes = ['Delivery', 'Pickup', 'DineIn'];
 
@@ -208,15 +209,15 @@ export default function OrdersPage() {
                     dataField="createdAt"
                     caption="Created"
                     dataType="datetime"
-                    format="yyyy-MM-dd HH:mm"
-                    width={160}
+                    width={180}
+                    cellRender={({ value }) => formatDateTime(value)}
                 />
                 <Column
                     dataField="updatedAt"
                     caption="Updated"
                     dataType="datetime"
-                    format="yyyy-MM-dd HH:mm"
-                    width={160}
+                    width={180}
+                    cellRender={({ value }) => formatDateTime(value)}
                 />
             </DataGrid>
         </div>

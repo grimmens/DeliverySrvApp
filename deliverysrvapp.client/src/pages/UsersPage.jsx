@@ -11,6 +11,7 @@ import { Button } from 'devextreme-react/button';
 import { getUsers, createUser, updateUser, deleteUser } from '../api/authApi';
 import { useAuth } from '../auth/AuthContext';
 import notify from 'devextreme/ui/notify';
+import { formatDateTime } from '../utils/dateFormat';
 
 const ALL_ROLES = ['GeneralManager', 'Manager', 'Driver', 'Cashier'];
 
@@ -156,7 +157,7 @@ export default function UsersPage() {
                     )}
                 />
                 <Column dataField="isActive" caption="Active" dataType="boolean" width={80} />
-                <Column dataField="createdAt" caption="Created" dataType="datetime" width={160} />
+                <Column dataField="createdAt" caption="Created" dataType="datetime" width={180} cellRender={({ value }) => formatDateTime(value)} />
                 {(canEdit || canDelete) && (
                     <Column
                         caption="Actions"

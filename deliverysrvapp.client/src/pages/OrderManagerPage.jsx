@@ -28,6 +28,7 @@ import {
     addLineItemDiscount,
 } from '../api/orderApi';
 import { getUsers } from '../api/authApi';
+import { formatDateTime } from '../utils/dateFormat';
 import { useAuth } from '../auth/AuthContext';
 import { InvoicePreview } from '../components/InvoicePdf';
 import OrderHistoryPanel from '../components/OrderHistoryPanel';
@@ -494,8 +495,8 @@ export default function OrderManagerPage() {
                 <Column dataField="currentStatus" caption="Status" width={130} cellRender={StatusBadge} />
                 <Column dataField="lineItemCount" caption="Items" width={70} dataType="number" />
                 <Column dataField="totalAmount" caption="Total" dataType="number" format="currency" width={100} />
-                <Column dataField="createdAt" caption="Created" dataType="datetime" format="yyyy-MM-dd HH:mm" width={160} />
-                <Column dataField="updatedAt" caption="Updated" dataType="datetime" format="yyyy-MM-dd HH:mm" width={160} />
+                <Column dataField="createdAt" caption="Created" dataType="datetime" width={180} cellRender={({ value }) => formatDateTime(value)} />
+                <Column dataField="updatedAt" caption="Updated" dataType="datetime" width={180} cellRender={({ value }) => formatDateTime(value)} />
             </DataGrid>
 
             {/* Edit Order Popover */}
@@ -663,7 +664,7 @@ export default function OrderManagerPage() {
                         />
                         <span style={{ color: '#666', fontWeight: 500 }}>{selectedOrderDetail.orderType}</span>
                         <span style={{ color: '#999', fontSize: 13 }}>
-                            Created: {new Date(selectedOrderDetail.createdAt).toLocaleString()}
+                            Created: {formatDateTime(selectedOrderDetail.createdAt)}
                         </span>
                     </div>
 
@@ -733,7 +734,7 @@ export default function OrderManagerPage() {
                                                 {sh.orderStatus?.name || `Status ${sh.orderStatusId}`}
                                             </span>
                                             <span style={{ fontSize: 12, color: '#888', marginLeft: 8 }}>
-                                                {new Date(sh.changedAt || sh.createdAt).toLocaleString()}
+                                                {formatDateTime(sh.changedAt || sh.createdAt)}
                                             </span>
                                             {sh.notes && <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{sh.notes}</div>}
                                         </div>
@@ -753,7 +754,7 @@ export default function OrderManagerPage() {
                                         <div key={a.id} style={{ marginBottom: 6, fontSize: 13, padding: '4px 0', borderBottom: '1px solid #f0f0f0' }}>
                                             <strong>{a.role || 'Unspecified'}</strong>: {a.userId}
                                             <div style={{ color: '#999', fontSize: 12 }}>
-                                                {new Date(a.assignedAt).toLocaleString()}
+                                                {formatDateTime(a.assignedAt)}
                                             </div>
                                         </div>
                                     ))}
