@@ -1,5 +1,7 @@
 const API = '/api';
 
+const AUTH_ENDPOINTS = ['/api/auth/login', '/api/auth/register', '/api/auth/me'];
+
 export async function request(url, options = {}) {
     const method = options.method || 'GET';
     const headers = { ...options.headers };
@@ -14,8 +16,8 @@ export async function request(url, options = {}) {
         credentials: 'include',
     });
 
-    if (res.status === 401) {
-        window.location.href = '/login';
+    if (res.status === 401 && !AUTH_ENDPOINTS.includes(url)) {
+        window.dispatchEvent(new Event('session-expired'));
         throw new Error('Unauthorized');
     }
 
