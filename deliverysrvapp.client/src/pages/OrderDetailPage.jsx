@@ -7,7 +7,7 @@ import { TextArea } from 'devextreme-react/text-area';
 import { NumberBox } from 'devextreme-react/number-box';
 import { SelectBox } from 'devextreme-react/select-box';
 import { Button } from 'devextreme-react/button';
-import notify from 'devextreme/ui/notify';
+import { notifySuccess, notifyError, notifyWarning } from '../utils/notify';
 import {
     getOrder,
     getStatusTransitions,
@@ -92,7 +92,7 @@ export default function OrderDetailPage() {
                 }
             }
         } catch (e) {
-            notify('Failed to load order: ' + e.message, 'error', 3000);
+            notifyError('Failed to load order: ' + e.message);
         } finally {
             setLoading(false);
         }
@@ -110,17 +110,17 @@ export default function OrderDetailPage() {
         if (!statusTarget) return;
         const targetName = statusTarget.toStatus?.name?.toLowerCase() || '';
         if (targetName === 'cancelled' && !statusNotes) {
-            notify('Please provide a cancellation reason', 'warning', 2000);
+            notifyWarning('Please provide a cancellation reason');
             return;
         }
         setSubmitting(true);
         try {
             await updateOrderStatus(id, { statusId: statusTarget.toStatusId, notes: statusNotes || undefined });
-            notify('Status updated', 'success', 2000);
+            notifySuccess('Status updated');
             setStatusPopup(false);
             await loadOrder();
         } catch (e) {
-            notify('Failed to update status: ' + e.message, 'error', 3000);
+            notifyError('Failed to update status: ' + e.message);
         } finally {
             setSubmitting(false);
         }
@@ -130,7 +130,7 @@ export default function OrderDetailPage() {
         try {
             setUsers(await getUsers());
         } catch (e) {
-            notify('Failed to load users: ' + e.message, 'error', 3000);
+            notifyError('Failed to load users: ' + e.message);
         }
         setAssignUserId('');
         setAssignRole('');
@@ -139,17 +139,17 @@ export default function OrderDetailPage() {
 
     const handleAssign = useCallback(async () => {
         if (!assignUserId || !assignRole) {
-            notify('Please select a user and role', 'warning', 2000);
+            notifyWarning('Please select a user and role');
             return;
         }
         setSubmitting(true);
         try {
             await assignOrder(id, { userId: assignUserId, role: assignRole });
-            notify('User assigned', 'success', 2000);
+            notifySuccess('User assigned');
             setAssignPopup(false);
             await loadOrder();
         } catch (e) {
-            notify('Failed to assign: ' + e.message, 'error', 3000);
+            notifyError('Failed to assign: ' + e.message);
         } finally {
             setSubmitting(false);
         }
@@ -158,10 +158,10 @@ export default function OrderDetailPage() {
     const handleUnassign = useCallback(async (assignmentId) => {
         try {
             await unassignOrder(id, assignmentId);
-            notify('User unassigned', 'success', 2000);
+            notifySuccess('User unassigned');
             await loadOrder();
         } catch (e) {
-            notify('Failed to unassign: ' + e.message, 'error', 3000);
+            notifyError('Failed to unassign: ' + e.message);
         }
     }, [id, loadOrder]);
 
@@ -175,7 +175,7 @@ export default function OrderDetailPage() {
 
     const handleAddDiscount = useCallback(async () => {
         if (discountValue <= 0) {
-            notify('Discount value must be greater than 0', 'warning', 2000);
+            notifyWarning('Discount value must be greater than 0');
             return;
         }
         setSubmitting(true);
@@ -183,11 +183,11 @@ export default function OrderDetailPage() {
             await addLineItemDiscount(id, discountLineItemId, {
                 discountType, discountValue, reason: discountReason || undefined,
             });
-            notify('Discount applied', 'success', 2000);
+            notifySuccess('Discount applied');
             setDiscountPopup(false);
             await loadOrder();
         } catch (e) {
-            notify('Failed to apply discount: ' + e.message, 'error', 3000);
+            notifyError('Failed to apply discount: ' + e.message);
         } finally {
             setSubmitting(false);
         }

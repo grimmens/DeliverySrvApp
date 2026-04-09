@@ -8,7 +8,7 @@ import { Button } from 'devextreme-react/button';
 import { Popup } from 'devextreme-react/popup';
 import { CheckBox } from 'devextreme-react/check-box';
 import DataGrid, { Column, SearchPanel, Selection } from 'devextreme-react/data-grid';
-import notify from 'devextreme/ui/notify';
+import { notifySuccess, notifyError, notifyWarning } from '../utils/notify';
 import { getMenuItems, getSides, getToppings } from '../api/menuApi';
 import { createOrder } from '../api/orderApi';
 
@@ -65,7 +65,7 @@ export default function NewOrderPage() {
                 setAllSides(s.filter(si => si.isAvailable));
                 setAllToppings(t.filter(tp => tp.isAvailable));
             })
-            .catch(e => notify('Failed to load menu data: ' + e.message, 'error', 3000));
+            .catch(e => notifyError('Failed to load menu data: ' + e.message));
     }, []);
 
     // Warn on browser close/reload when order has items
@@ -231,11 +231,11 @@ export default function NewOrderPage() {
         setSubmitted(true);
 
         if (lineItems.length === 0) {
-            notify('Please add at least one item to the order.', 'warning', 3000);
+            notifyWarning('Please add at least one item to the order.');
             return;
         }
         if (Object.keys(validationErrors).length > 0) {
-            notify('Please fix the errors in the form.', 'warning', 3000);
+            notifyWarning('Please fix the errors in the form.');
             return;
         }
 
@@ -260,10 +260,10 @@ export default function NewOrderPage() {
             };
 
             const created = await createOrder(payload);
-            notify('Order created successfully!', 'success', 2000);
+            notifySuccess('Order created successfully!');
             navigate(`/orders/${created.id}`);
         } catch (e) {
-            notify('Failed to create order: ' + e.message, 'error', 4000);
+            notifyError('Failed to create order: ' + e.message);
         } finally {
             setSubmitting(false);
         }

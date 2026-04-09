@@ -10,7 +10,7 @@ import { Form, SimpleItem, GroupItem } from 'devextreme-react/form';
 import { Button } from 'devextreme-react/button';
 import { getUsers, createUser, updateUser, deleteUser } from '../api/authApi';
 import { useAuth } from '../auth/AuthContext';
-import notify from 'devextreme/ui/notify';
+import { notifySuccess, notifyError } from '../utils/notify';
 import { formatDateTime } from '../utils/dateFormat';
 
 const ALL_ROLES = ['GeneralManager', 'Manager', 'Driver', 'Cashier'];
@@ -36,7 +36,7 @@ export default function UsersPage() {
             setLoading(true);
             setUsers(await getUsers());
         } catch (e) {
-            notify('Failed to load users: ' + e.message, 'error', 3000);
+            notifyError('Failed to load users: ' + e.message);
         } finally {
             setLoading(false);
         }
@@ -87,9 +87,9 @@ export default function UsersPage() {
             }
             setPopupVisible(false);
             await load();
-            notify('User saved', 'success', 2000);
+            notifySuccess('User saved successfully');
         } catch (err) {
-            notify('Failed to save user: ' + err.message, 'error', 3000);
+            notifyError('Failed to save user: ' + err.message);
         }
     }, [formData, selectedRoles, editingUser, load]);
 
@@ -105,9 +105,9 @@ export default function UsersPage() {
             setConfirmVisible(false);
             setUserToDelete(null);
             await load();
-            notify('User deleted', 'success', 2000);
+            notifySuccess('User deleted successfully');
         } catch (err) {
-            notify('Failed to delete user: ' + err.message, 'error', 3000);
+            notifyError('Failed to delete user: ' + err.message);
         }
     }, [userToDelete, load]);
 

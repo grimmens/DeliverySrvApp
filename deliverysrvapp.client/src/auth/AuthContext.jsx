@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import notify from 'devextreme/ui/notify';
+import { notifyWarning } from '../utils/notify';
 
 const AuthContext = createContext(null);
 
@@ -29,7 +29,7 @@ export function AuthProvider({ children }) {
     useEffect(() => {
         const handleSessionExpired = () => {
             setUser(null);
-            notify('Your session has expired. Please log in again.', 'warning', 4000);
+            notifyWarning('Your session has expired. Please log in again.');
         };
         window.addEventListener('session-expired', handleSessionExpired);
         return () => window.removeEventListener('session-expired', handleSessionExpired);

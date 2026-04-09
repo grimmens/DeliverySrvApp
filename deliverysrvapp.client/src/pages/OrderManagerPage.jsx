@@ -16,7 +16,7 @@ import { SelectBox } from 'devextreme-react/select-box';
 import { NumberBox } from 'devextreme-react/number-box';
 import { Button } from 'devextreme-react/button';
 import { Tooltip } from 'devextreme-react/tooltip';
-import notify from 'devextreme/ui/notify';
+import { notifySuccess, notifyError, notifyWarning } from '../utils/notify';
 import {
     getOrders,
     getOrder,
@@ -95,7 +95,7 @@ export default function OrderManagerPage() {
         try {
             setOrders(await getOrders());
         } catch (e) {
-            notify('Failed to load orders: ' + e.message, 'error', 3000);
+            notifyError('Failed to load orders: ' + e.message);
         } finally {
             setLoading(false);
         }
@@ -105,7 +105,7 @@ export default function OrderManagerPage() {
         try {
             setStatuses(await getOrderStatuses());
         } catch (e) {
-            notify('Failed to load statuses: ' + e.message, 'error', 3000);
+            notifyError('Failed to load statuses: ' + e.message);
         }
     }, []);
 
@@ -128,7 +128,7 @@ export default function OrderManagerPage() {
                 setTransitions([]);
             }
         } catch (e) {
-            notify('Failed to load order detail: ' + e.message, 'error', 3000);
+            notifyError('Failed to load order detail: ' + e.message);
         }
     }, []);
 
@@ -203,7 +203,7 @@ export default function OrderManagerPage() {
 
     const requireSelected = useCallback(() => {
         if (!selectedOrder) {
-            notify('Please select an order first', 'warning', 2000);
+            notifyWarning('Please select an order first');
             return false;
         }
         return true;
@@ -256,7 +256,7 @@ export default function OrderManagerPage() {
         if (type === 'print-invoice') {
             getOrder(selectedOrder.id)
                 .then((detail) => setInvoiceOrder(detail))
-                .catch((e) => notify('Failed to load order: ' + e.message, 'error', 3000));
+                .catch((e) => notifyError('Failed to load order: ' + e.message));
             return;
         }
         openPopover(type);
@@ -266,13 +266,13 @@ export default function OrderManagerPage() {
         setSubmitting(true);
         try {
             await deleteOrder(selectedOrder.id);
-            notify('Order deleted', 'success', 2000);
+            notifySuccess('Order deleted');
             closePopover();
             setSelectedOrder(null);
             setSelectedOrderDetail(null);
             await loadOrders();
         } catch (e) {
-            notify('Failed to delete order: ' + e.message, 'error', 3000);
+            notifyError('Failed to delete order: ' + e.message);
         } finally {
             setSubmitting(false);
         }
@@ -282,12 +282,12 @@ export default function OrderManagerPage() {
         setSubmitting(true);
         try {
             await updateOrder(selectedOrder.id, editForm);
-            notify('Order updated', 'success', 2000);
+            notifySuccess('Order updated');
             closePopover();
             await loadOrders();
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
-            notify('Failed to update order: ' + e.message, 'error', 3000);
+            notifyError('Failed to update order: ' + e.message);
         } finally {
             setSubmitting(false);
         }
@@ -295,18 +295,18 @@ export default function OrderManagerPage() {
 
     const handleChangeStatus = useCallback(async () => {
         if (!statusForm.statusId) {
-            notify('Please select a status', 'warning', 2000);
+            notifyWarning('Please select a status');
             return;
         }
         setSubmitting(true);
         try {
             await updateOrderStatus(selectedOrder.id, { statusId: statusForm.statusId, notes: statusForm.notes });
-            notify('Status updated', 'success', 2000);
+            notifySuccess('Status updated');
             closePopover();
             await loadOrders();
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
-            notify('Failed to update status: ' + e.message, 'error', 3000);
+            notifyError('Failed to update status: ' + e.message);
         } finally {
             setSubmitting(false);
         }
@@ -322,18 +322,18 @@ export default function OrderManagerPage() {
             (t) => t.toStatus?.name?.toLowerCase() === 'ready'
         );
         if (!readyTransition) {
-            notify('No "Ready" transition available from current status', 'warning', 3000);
+            notifyWarning('No "Ready" transition available from current status');
             return;
         }
         setSubmitting(true);
         try {
             await updateOrderStatus(selectedOrder.id, { statusId: readyTransition.toStatusId, notes: filledNotes });
-            notify('Order marked as filled (Ready)', 'success', 2000);
+            notifySuccess('Order marked as filled (Ready)');
             closePopover();
             await loadOrders();
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
-            notify('Failed to update status: ' + e.message, 'error', 3000);
+            notifyError('Failed to update status: ' + e.message);
         } finally {
             setSubmitting(false);
         }
@@ -341,18 +341,18 @@ export default function OrderManagerPage() {
 
     const handleAssignUser = useCallback(async () => {
         if (!assignForm.userId || !assignForm.role) {
-            notify('Please select a user and role', 'warning', 2000);
+            notifyWarning('Please select a user and role');
             return;
         }
         setSubmitting(true);
         try {
             await assignOrder(selectedOrder.id, assignForm);
-            notify('User assigned', 'success', 2000);
+            notifySuccess('User assigned');
             closePopover();
             await loadOrders();
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
-            notify('Failed to assign user: ' + e.message, 'error', 3000);
+            notifyError('Failed to assign user: ' + e.message);
         } finally {
             setSubmitting(false);
         }
@@ -360,11 +360,11 @@ export default function OrderManagerPage() {
 
     const handleApplyDiscount = useCallback(async () => {
         if (!discountForm.lineItemId) {
-            notify('Please select a line item', 'warning', 2000);
+            notifyWarning('Please select a line item');
             return;
         }
         if (!discountForm.discountValue || discountForm.discountValue <= 0) {
-            notify('Please enter a discount value', 'warning', 2000);
+            notifyWarning('Please enter a discount value');
             return;
         }
         setSubmitting(true);
@@ -374,12 +374,12 @@ export default function OrderManagerPage() {
                 discountValue: discountForm.discountValue,
                 reason: discountForm.reason,
             });
-            notify('Discount applied', 'success', 2000);
+            notifySuccess('Discount applied');
             closePopover();
             await loadOrders();
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
-            notify('Failed to apply discount: ' + e.message, 'error', 3000);
+            notifyError('Failed to apply discount: ' + e.message);
         } finally {
             setSubmitting(false);
         }

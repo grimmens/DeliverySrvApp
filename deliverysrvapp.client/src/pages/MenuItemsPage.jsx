@@ -16,7 +16,7 @@ import {
     getMenuItems, createMenuItem, updateMenuItem, deleteMenuItem,
     getToppings, getSides, getAllergens,
 } from '../api/menuApi';
-import notify from 'devextreme/ui/notify';
+import { notifySuccess, notifyError } from '../utils/notify';
 
 const categories = ['Pizza', 'Burger', 'Pasta', 'Salad', 'Drink', 'Dessert', 'Side', 'Other'];
 
@@ -93,7 +93,7 @@ export default function MenuItemsPage() {
             setSides(sds);
             setAllergens(algs);
         } catch (e) {
-            notify('Failed to load data: ' + e.message, 'error', 3000);
+            notifyError('Failed to load data: ' + e.message);
         } finally {
             setLoading(false);
         }
@@ -156,8 +156,9 @@ export default function MenuItemsPage() {
             try {
                 await deleteMenuItem(e.data.id);
                 await load();
+                notifySuccess('Menu item deleted successfully');
             } catch (err) {
-                notify('Failed to delete: ' + err.message, 'error', 3000);
+                notifyError('Failed to delete: ' + err.message);
                 throw err;
             }
         })();
@@ -185,9 +186,9 @@ export default function MenuItemsPage() {
             setPopupDirty(false);
             setPopupVisible(false);
             await load();
-            notify('Menu item saved', 'success', 2000);
+            notifySuccess('Menu item saved successfully');
         } catch (err) {
-            notify('Failed to save: ' + err.message, 'error', 3000);
+            notifyError('Failed to save: ' + err.message);
         }
     }, [formData, variations, selectedToppingIds, selectedSideIds, selectedAllergenIds, editingItem, load]);
 

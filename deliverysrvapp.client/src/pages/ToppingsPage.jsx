@@ -7,7 +7,7 @@ import DataGrid, {
     SearchPanel,
 } from 'devextreme-react/data-grid';
 import { getToppings, createTopping, updateTopping, deleteTopping } from '../api/menuApi';
-import notify from 'devextreme/ui/notify';
+import { notifySuccess, notifyError } from '../utils/notify';
 
 export default function ToppingsPage() {
     const [toppings, setToppings] = useState([]);
@@ -19,7 +19,7 @@ export default function ToppingsPage() {
             setLoading(true);
             setToppings(await getToppings());
         } catch (e) {
-            notify('Failed to load toppings: ' + e.message, 'error', 3000);
+            notifyError('Failed to load toppings: ' + e.message);
         } finally {
             setLoading(false);
         }
@@ -32,8 +32,9 @@ export default function ToppingsPage() {
             try {
                 await createTopping(e.data);
                 await load();
+                notifySuccess('Topping created successfully');
             } catch (err) {
-                notify('Failed to create topping: ' + err.message, 'error', 3000);
+                notifyError('Failed to create topping: ' + err.message);
                 throw err;
             }
         })();
@@ -45,8 +46,9 @@ export default function ToppingsPage() {
             try {
                 await updateTopping(merged.id, merged);
                 await load();
+                notifySuccess('Topping updated successfully');
             } catch (err) {
-                notify('Failed to update topping: ' + err.message, 'error', 3000);
+                notifyError('Failed to update topping: ' + err.message);
                 throw err;
             }
         })();
@@ -57,8 +59,9 @@ export default function ToppingsPage() {
             try {
                 await deleteTopping(e.data.id);
                 await load();
+                notifySuccess('Topping deleted successfully');
             } catch (err) {
-                notify('Failed to delete topping: ' + err.message, 'error', 3000);
+                notifyError('Failed to delete topping: ' + err.message);
                 throw err;
             }
         })();

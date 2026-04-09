@@ -7,7 +7,7 @@ import DataGrid, {
     SearchPanel,
 } from 'devextreme-react/data-grid';
 import { getAllergens, createAllergen, updateAllergen, deleteAllergen } from '../api/menuApi';
-import notify from 'devextreme/ui/notify';
+import { notifySuccess, notifyError } from '../utils/notify';
 
 export default function AllergensPage() {
     const [allergens, setAllergens] = useState([]);
@@ -19,7 +19,7 @@ export default function AllergensPage() {
             setLoading(true);
             setAllergens(await getAllergens());
         } catch (e) {
-            notify('Failed to load allergens: ' + e.message, 'error', 3000);
+            notifyError('Failed to load allergens: ' + e.message);
         } finally {
             setLoading(false);
         }
@@ -32,8 +32,9 @@ export default function AllergensPage() {
             try {
                 await createAllergen(e.data);
                 await load();
+                notifySuccess('Allergen created successfully');
             } catch (err) {
-                notify('Failed to create allergen: ' + err.message, 'error', 3000);
+                notifyError('Failed to create allergen: ' + err.message);
                 throw err;
             }
         })();
@@ -45,8 +46,9 @@ export default function AllergensPage() {
             try {
                 await updateAllergen(merged.id, merged);
                 await load();
+                notifySuccess('Allergen updated successfully');
             } catch (err) {
-                notify('Failed to update allergen: ' + err.message, 'error', 3000);
+                notifyError('Failed to update allergen: ' + err.message);
                 throw err;
             }
         })();
@@ -57,8 +59,9 @@ export default function AllergensPage() {
             try {
                 await deleteAllergen(e.data.id);
                 await load();
+                notifySuccess('Allergen deleted successfully');
             } catch (err) {
-                notify('Failed to delete allergen: ' + err.message, 'error', 3000);
+                notifyError('Failed to delete allergen: ' + err.message);
                 throw err;
             }
         })();

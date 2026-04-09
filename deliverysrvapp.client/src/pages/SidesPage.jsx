@@ -7,7 +7,7 @@ import DataGrid, {
     SearchPanel,
 } from 'devextreme-react/data-grid';
 import { getSides, createSide, updateSide, deleteSide } from '../api/menuApi';
-import notify from 'devextreme/ui/notify';
+import { notifySuccess, notifyError } from '../utils/notify';
 
 export default function SidesPage() {
     const [sides, setSides] = useState([]);
@@ -19,7 +19,7 @@ export default function SidesPage() {
             setLoading(true);
             setSides(await getSides());
         } catch (e) {
-            notify('Failed to load sides: ' + e.message, 'error', 3000);
+            notifyError('Failed to load sides: ' + e.message);
         } finally {
             setLoading(false);
         }
@@ -32,8 +32,9 @@ export default function SidesPage() {
             try {
                 await createSide(e.data);
                 await load();
+                notifySuccess('Side created successfully');
             } catch (err) {
-                notify('Failed to create side: ' + err.message, 'error', 3000);
+                notifyError('Failed to create side: ' + err.message);
                 throw err;
             }
         })();
@@ -45,8 +46,9 @@ export default function SidesPage() {
             try {
                 await updateSide(merged.id, merged);
                 await load();
+                notifySuccess('Side updated successfully');
             } catch (err) {
-                notify('Failed to update side: ' + err.message, 'error', 3000);
+                notifyError('Failed to update side: ' + err.message);
                 throw err;
             }
         })();
@@ -57,8 +59,9 @@ export default function SidesPage() {
             try {
                 await deleteSide(e.data.id);
                 await load();
+                notifySuccess('Side deleted successfully');
             } catch (err) {
-                notify('Failed to delete side: ' + err.message, 'error', 3000);
+                notifyError('Failed to delete side: ' + err.message);
                 throw err;
             }
         })();

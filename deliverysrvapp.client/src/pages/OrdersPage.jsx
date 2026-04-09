@@ -12,7 +12,7 @@ import { DateBox } from 'devextreme-react/date-box';
 import { Button } from 'devextreme-react/button';
 import { getOrders, getOrderStatuses } from '../api/orderApi';
 import { useAuth } from '../auth/AuthContext';
-import notify from 'devextreme/ui/notify';
+import { notifyError } from '../utils/notify';
 import { formatDateTime } from '../utils/dateFormat';
 
 const orderTypes = ['Delivery', 'Pickup', 'DineIn'];
@@ -58,7 +58,7 @@ export default function OrdersPage() {
             if (to) params.to = to.toISOString();
             setOrders(await getOrders(Object.keys(params).length ? params : undefined));
         } catch (e) {
-            notify('Failed to load orders: ' + e.message, 'error', 3000);
+            notifyError('Failed to load orders: ' + e.message);
         } finally {
             setLoading(false);
         }
@@ -68,7 +68,7 @@ export default function OrdersPage() {
         try {
             setStatuses(await getOrderStatuses());
         } catch (e) {
-            notify('Failed to load statuses: ' + e.message, 'error', 3000);
+            notifyError('Failed to load statuses: ' + e.message);
         }
     }, []);
 
