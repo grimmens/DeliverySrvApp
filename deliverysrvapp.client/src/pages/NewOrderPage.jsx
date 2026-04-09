@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useBlocker } from 'react-router-dom';
 import { TextBox } from 'devextreme-react/text-box';
 import { TextArea } from 'devextreme-react/text-area';
 import { RadioGroup } from 'devextreme-react/radio-group';
@@ -53,6 +53,28 @@ export default function NewOrderPage() {
             })
             .catch(e => notify('Failed to load menu data: ' + e.message, 'error', 3000));
     }, []);
+
+    // Warn on browser close/reload when order has items
+    useEffect(() => {
+        if (lineItems.length === 0) return;
+        const handler = (e) => {
+            e.preventDefault();
+        };
+        window.addEventListener('beforeunload', handler);
+        return () => window.removeEventListener('beforeunload', handler);
+    }, [lineItems.length]);
+
+    // Warn on React Router navigation when order has items
+    const blocker = useBlocker(lineItems.length > 0);
+    useEffect(() => {
+        if (blocker.state === 'blocked') {
+            if (window.confirm('You have unsaved order items. Are you sure you want to leave?')) {
+                blocker.proceed();
+            } else {
+                blocker.reset();
+            }
+        }
+    }, [blocker]);
 
     // Sides available for the selected menu item
     const availableSides = useMemo(() => {

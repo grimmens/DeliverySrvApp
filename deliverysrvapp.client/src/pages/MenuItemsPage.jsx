@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useBlocker } from 'react-router-dom';
 import DataGrid, {
     Column,
     Editing,
@@ -76,6 +77,7 @@ export default function MenuItemsPage() {
     const [selectedSideIds, setSelectedSideIds] = useState([]);
     const [selectedAllergenIds, setSelectedAllergenIds] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [popupDirty, setPopupDirty] = useState(false);
     const gridRef = useRef(null);
     const variationsGridRef = useRef(null);
 
@@ -98,6 +100,28 @@ export default function MenuItemsPage() {
 
     useEffect(() => { load(); }, [load]);
 
+    // Warn on browser close/reload when popup has unsaved changes
+    useEffect(() => {
+        if (!popupDirty) return;
+        const handler = (e) => {
+            e.preventDefault();
+        };
+        window.addEventListener('beforeunload', handler);
+        return () => window.removeEventListener('beforeunload', handler);
+    }, [popupDirty]);
+
+    // Warn on React Router navigation when popup has unsaved changes
+    const blocker = useBlocker(popupDirty);
+    useEffect(() => {
+        if (blocker.state === 'blocked') {
+            if (window.confirm('You have unsaved changes. Are you sure you want to leave?')) {
+                blocker.proceed();
+            } else {
+                blocker.reset();
+            }
+        }
+    }, [blocker]);
+
     const openCreate = useCallback(() => {
         setEditingItem(null);
         setFormData({ name: '', description: '', basePrice: 0, category: '', isAvailable: true });
@@ -105,6 +129,7 @@ export default function MenuItemsPage() {
         setSelectedToppingIds([]);
         setSelectedSideIds([]);
         setSelectedAllergenIds([]);
+        setPopupDirty(false);
         setPopupVisible(true);
     }, []);
 
@@ -121,6 +146,7 @@ export default function MenuItemsPage() {
         setSelectedToppingIds((item.menuItemToppings || []).map(mt => mt.toppingId));
         setSelectedSideIds((item.menuItemSides || []).map(ms => ms.sideId));
         setSelectedAllergenIds((item.menuItemAllergens || []).map(ma => ma.allergenId));
+        setPopupDirty(false);
         setPopupVisible(true);
     }, []);
 
@@ -155,6 +181,7 @@ export default function MenuItemsPage() {
             } else {
                 await createMenuItem(payload);
             }
+            setPopupDirty(false);
             setPopupVisible(false);
             await load();
             notify('Menu item saved', 'success', 2000);
@@ -268,6 +295,7 @@ export default function MenuItemsPage() {
                         labelLocation="top"
                         onFieldDataChanged={(e) => {
                             setFormData(prev => ({ ...prev, [e.dataField]: e.value }));
+                            setPopupDirty(true);
                         }}
                     >
                         <GroupItem colCount={2}>
@@ -316,6 +344,7 @@ export default function MenuItemsPage() {
                                     setVariations(prev => prev.filter(v => v._key !== change.key));
                                 }
                             });
+                            setPopupDirty(true);
                         }}
                     >
                         <Editing mode="batch" allowAdding allowUpdating allowDeleting />
@@ -332,7 +361,7 @@ export default function MenuItemsPage() {
                         columnAutoWidth
                         selection={{ mode: 'multiple', showCheckBoxesMode: 'always' }}
                         selectedRowKeys={selectedToppingIds}
-                        onSelectionChanged={(e) => setSelectedToppingIds(e.selectedRowKeys)}
+                        onSelectionChanged={(e) => { setSelectedToppingIds(e.selectedRowKeys); setPopupDirty(true); }}
                     >
                         <Column dataField="name" caption="Name" />
                         <Column dataField="price" caption="Price" dataType="number" format="currency" />
@@ -346,7 +375,7 @@ export default function MenuItemsPage() {
                         columnAutoWidth
                         selection={{ mode: 'multiple', showCheckBoxesMode: 'always' }}
                         selectedRowKeys={selectedSideIds}
-                        onSelectionChanged={(e) => setSelectedSideIds(e.selectedRowKeys)}
+                        onSelectionChanged={(e) => { setSelectedSideIds(e.selectedRowKeys); setPopupDirty(true); }}
                     >
                         <Column dataField="name" caption="Name" />
                         <Column dataField="price" caption="Price" dataType="number" format="currency" />
@@ -360,7 +389,7 @@ export default function MenuItemsPage() {
                         columnAutoWidth
                         selection={{ mode: 'multiple', showCheckBoxesMode: 'always' }}
                         selectedRowKeys={selectedAllergenIds}
-                        onSelectionChanged={(e) => setSelectedAllergenIds(e.selectedRowKeys)}
+                        onSelectionChanged={(e) => { setSelectedAllergenIds(e.selectedRowKeys); setPopupDirty(true); }}
                     >
                         <Column dataField="name" caption="Name" />
                         <Column dataField="icon" caption="Icon" />
