@@ -364,7 +364,7 @@ export default function NewOrderPage() {
             {/* Submit */}
             <div style={{ display: 'flex', gap: 10, marginTop: 20, marginBottom: 40 }}>
                 <Button
-                    text="Place Order"
+                    text={submitting ? 'Submitting...' : 'Place Order'}
                     type="success"
                     width={180}
                     height={44}

@@ -77,6 +77,8 @@ export default function OrderManagerPage() {
     const [users, setUsers] = useState([]);
     // Discount form state
     const [discountForm, setDiscountForm] = useState({ lineItemId: null, discountType: 'Fixed', discountValue: 0, reason: '' });
+    // Submission state for action buttons
+    const [submitting, setSubmitting] = useState(false);
     // History panel state
     const [historyVisible, setHistoryVisible] = useState(false);
     // Invoice preview state
@@ -202,6 +204,7 @@ export default function OrderManagerPage() {
     }, [navigate, loadOrders, loadOrderDetail, selectedOrder, requireSelected, openPopover]);
 
     const handleDeleteConfirm = useCallback(async () => {
+        setSubmitting(true);
         try {
             await deleteOrder(selectedOrder.id);
             notify('Order deleted', 'success', 2000);
@@ -211,10 +214,13 @@ export default function OrderManagerPage() {
             await loadOrders();
         } catch (e) {
             notify('Failed to delete order: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [selectedOrder, loadOrders, closePopover]);
 
     const handleEditSave = useCallback(async () => {
+        setSubmitting(true);
         try {
             await updateOrder(selectedOrder.id, editForm);
             notify('Order updated', 'success', 2000);
@@ -223,6 +229,8 @@ export default function OrderManagerPage() {
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
             notify('Failed to update order: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [selectedOrder, editForm, loadOrders, loadOrderDetail, closePopover]);
 
@@ -231,6 +239,7 @@ export default function OrderManagerPage() {
             notify('Please select a status', 'warning', 2000);
             return;
         }
+        setSubmitting(true);
         try {
             await updateOrderStatus(selectedOrder.id, { statusId: statusForm.statusId, notes: statusForm.notes });
             notify('Status updated', 'success', 2000);
@@ -239,6 +248,8 @@ export default function OrderManagerPage() {
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
             notify('Failed to update status: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [selectedOrder, statusForm, loadOrders, loadOrderDetail, closePopover]);
 
@@ -255,6 +266,7 @@ export default function OrderManagerPage() {
             notify('No "Ready" transition available from current status', 'warning', 3000);
             return;
         }
+        setSubmitting(true);
         try {
             await updateOrderStatus(selectedOrder.id, { statusId: readyTransition.toStatusId, notes: filledNotes });
             notify('Order marked as filled (Ready)', 'success', 2000);
@@ -263,6 +275,8 @@ export default function OrderManagerPage() {
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
             notify('Failed to update status: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [selectedOrder, transitions, filledNotes, loadOrders, loadOrderDetail, closePopover]);
 
@@ -271,6 +285,7 @@ export default function OrderManagerPage() {
             notify('Please select a user and role', 'warning', 2000);
             return;
         }
+        setSubmitting(true);
         try {
             await assignOrder(selectedOrder.id, assignForm);
             notify('User assigned', 'success', 2000);
@@ -279,6 +294,8 @@ export default function OrderManagerPage() {
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
             notify('Failed to assign user: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [selectedOrder, assignForm, loadOrders, loadOrderDetail, closePopover]);
 
@@ -291,6 +308,7 @@ export default function OrderManagerPage() {
             notify('Please enter a discount value', 'warning', 2000);
             return;
         }
+        setSubmitting(true);
         try {
             await addLineItemDiscount(selectedOrder.id, discountForm.lineItemId, {
                 discountType: discountForm.discountType,
@@ -303,6 +321,8 @@ export default function OrderManagerPage() {
             await loadOrderDetail(selectedOrder.id);
         } catch (e) {
             notify('Failed to apply discount: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [selectedOrder, discountForm, loadOrders, loadOrderDetail, closePopover]);
 
@@ -461,7 +481,7 @@ export default function OrderManagerPage() {
                     <SelectBox items={ORDER_TYPES} value={editForm.orderType} onValueChanged={(e) => setEditForm(f => ({ ...f, orderType: e.value }))} label="Order Type" labelMode="floating" />
                     <NumberBox value={editForm.deliveryFee} onValueChanged={(e) => setEditForm(f => ({ ...f, deliveryFee: e.value }))} label="Delivery Fee" labelMode="floating" format="$ #,##0.00" min={0} />
                     <NumberBox value={editForm.taxAmount} onValueChanged={(e) => setEditForm(f => ({ ...f, taxAmount: e.value }))} label="Tax Amount" labelMode="floating" format="$ #,##0.00" min={0} />
-                    <Button text="Save Changes" type="success" stylingMode="contained" onClick={handleEditSave} />
+                    <Button text={submitting ? 'Saving...' : 'Save Changes'} type="success" stylingMode="contained" onClick={handleEditSave} disabled={submitting} />
                 </div>
             </Popover>
 
@@ -471,7 +491,7 @@ export default function OrderManagerPage() {
                     <p style={{ margin: '0 0 12px' }}>Are you sure you want to delete Order #{selectedOrder?.id}? This will cancel the order.</p>
                     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                         <Button text="Cancel" stylingMode="outlined" onClick={closePopover} />
-                        <Button text="Delete" type="danger" stylingMode="contained" onClick={handleDeleteConfirm} />
+                        <Button text={submitting ? 'Deleting...' : 'Delete'} type="danger" stylingMode="contained" onClick={handleDeleteConfirm} disabled={submitting} />
                     </div>
                 </div>
             </Popover>
@@ -525,11 +545,11 @@ export default function OrderManagerPage() {
                         />
                     )}
                     <Button
-                        text={targetStatusName === 'cancelled' ? 'Cancel Order' : 'Update Status'}
+                        text={submitting ? 'Saving...' : (targetStatusName === 'cancelled' ? 'Cancel Order' : 'Update Status')}
                         type={targetStatusName === 'cancelled' ? 'danger' : 'default'}
                         stylingMode="contained"
                         onClick={handleChangeStatus}
-                        disabled={targetStatusName === 'cancelled' && !statusForm.notes}
+                        disabled={submitting || (targetStatusName === 'cancelled' && !statusForm.notes)}
                     />
                 </div>
             </Popover>
@@ -539,7 +559,7 @@ export default function OrderManagerPage() {
                 <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <p style={{ margin: 0 }}>Mark Order #{selectedOrder?.id} as Ready/Filled?</p>
                     <TextBox value={filledNotes} onValueChanged={(e) => setFilledNotes(e.value)} label="Notes (optional)" labelMode="floating" />
-                    <Button text="Mark as Filled" type="success" stylingMode="contained" onClick={handleMarkFilledConfirm} />
+                    <Button text={submitting ? 'Saving...' : 'Mark as Filled'} type="success" stylingMode="contained" onClick={handleMarkFilledConfirm} disabled={submitting} />
                 </div>
             </Popover>
 
@@ -565,7 +585,7 @@ export default function OrderManagerPage() {
                         labelMode="floating"
                         placeholder="Select role..."
                     />
-                    <Button text="Assign" type="default" stylingMode="contained" onClick={handleAssignUser} />
+                    <Button text={submitting ? 'Assigning...' : 'Assign'} type="default" stylingMode="contained" onClick={handleAssignUser} disabled={submitting} />
                 </div>
             </Popover>
 
@@ -585,7 +605,7 @@ export default function OrderManagerPage() {
                     <SelectBox items={DISCOUNT_TYPES} value={discountForm.discountType} onValueChanged={(e) => setDiscountForm(f => ({ ...f, discountType: e.value }))} label="Discount Type" labelMode="floating" />
                     <NumberBox value={discountForm.discountValue} onValueChanged={(e) => setDiscountForm(f => ({ ...f, discountValue: e.value }))} label="Discount Value" labelMode="floating" min={0} format={discountForm.discountType === 'Percentage' ? "#0'%'" : '$ #,##0.00'} />
                     <TextBox value={discountForm.reason} onValueChanged={(e) => setDiscountForm(f => ({ ...f, reason: e.value }))} label="Reason" labelMode="floating" />
-                    <Button text="Apply" type="default" stylingMode="contained" onClick={handleApplyDiscount} />
+                    <Button text={submitting ? 'Applying...' : 'Apply'} type="default" stylingMode="contained" onClick={handleApplyDiscount} disabled={submitting} />
                 </div>
             </Popover>
 

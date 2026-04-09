@@ -71,6 +71,9 @@ export default function OrderDetailPage() {
     const [discountValue, setDiscountValue] = useState(0);
     const [discountReason, setDiscountReason] = useState('');
 
+    // Submission state for popup actions
+    const [submitting, setSubmitting] = useState(false);
+
     // Status change state
     const [statusPopup, setStatusPopup] = useState(false);
     const [statusTarget, setStatusTarget] = useState(null);
@@ -109,6 +112,7 @@ export default function OrderDetailPage() {
             notify('Please provide a cancellation reason', 'warning', 2000);
             return;
         }
+        setSubmitting(true);
         try {
             await updateOrderStatus(id, { statusId: statusTarget.toStatusId, notes: statusNotes || undefined });
             notify('Status updated', 'success', 2000);
@@ -116,6 +120,8 @@ export default function OrderDetailPage() {
             await loadOrder();
         } catch (e) {
             notify('Failed to update status: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [id, statusTarget, statusNotes, loadOrder]);
 
@@ -135,6 +141,7 @@ export default function OrderDetailPage() {
             notify('Please select a user and role', 'warning', 2000);
             return;
         }
+        setSubmitting(true);
         try {
             await assignOrder(id, { userId: assignUserId, role: assignRole });
             notify('User assigned', 'success', 2000);
@@ -142,6 +149,8 @@ export default function OrderDetailPage() {
             await loadOrder();
         } catch (e) {
             notify('Failed to assign: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [id, assignUserId, assignRole, loadOrder]);
 
@@ -168,6 +177,7 @@ export default function OrderDetailPage() {
             notify('Discount value must be greater than 0', 'warning', 2000);
             return;
         }
+        setSubmitting(true);
         try {
             await addLineItemDiscount(id, discountLineItemId, {
                 discountType, discountValue, reason: discountReason || undefined,
@@ -177,6 +187,8 @@ export default function OrderDetailPage() {
             await loadOrder();
         } catch (e) {
             notify('Failed to apply discount: ' + e.message, 'error', 3000);
+        } finally {
+            setSubmitting(false);
         }
     }, [id, discountLineItemId, discountType, discountValue, discountReason, loadOrder]);
 
@@ -389,11 +401,11 @@ export default function OrderDetailPage() {
                         />
                     )}
                     <Button
-                        text={targetName === 'cancelled' ? 'Cancel Order' : `Move to ${statusTarget?.toStatus?.name || 'Status'}`}
+                        text={submitting ? 'Saving...' : (targetName === 'cancelled' ? 'Cancel Order' : `Move to ${statusTarget?.toStatus?.name || 'Status'}`)}
                         type={targetName === 'cancelled' ? 'danger' : 'default'}
                         stylingMode="contained"
                         onClick={handleStatusChange}
-                        disabled={targetName === 'cancelled' && !statusNotes}
+                        disabled={submitting || (targetName === 'cancelled' && !statusNotes)}
                     />
                 </div>
             </Popup>
@@ -416,7 +428,7 @@ export default function OrderDetailPage() {
                         value={assignRole}
                         onValueChanged={(e) => setAssignRole(e.value)}
                     />
-                    <Button text="Assign" type="default" stylingMode="contained" onClick={handleAssign} />
+                    <Button text={submitting ? 'Assigning...' : 'Assign'} type="default" stylingMode="contained" onClick={handleAssign} disabled={submitting} />
                 </div>
             </Popup>
 
@@ -426,7 +438,7 @@ export default function OrderDetailPage() {
                     <SelectBox placeholder="Discount Type" items={['Fixed', 'Percentage']} value={discountType} onValueChanged={(e) => setDiscountType(e.value)} />
                     <NumberBox placeholder="Value" value={discountValue} onValueChanged={(e) => setDiscountValue(e.value)} min={0} />
                     <TextBox placeholder="Reason (optional)" value={discountReason} onValueChanged={(e) => setDiscountReason(e.value)} />
-                    <Button text="Apply Discount" type="default" stylingMode="contained" onClick={handleAddDiscount} />
+                    <Button text={submitting ? 'Applying...' : 'Apply Discount'} type="default" stylingMode="contained" onClick={handleAddDiscount} disabled={submitting} />
                 </div>
             </Popup>
         </div>
