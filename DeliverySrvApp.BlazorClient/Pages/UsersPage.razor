@@ -1,0 +1,287 @@
+@page "/blazor/users"
+@using DeliverySrvApp.BlazorClient.Auth
+@using DeliverySrvApp.BlazorClient.Services
+@using DeliverySrvApp.ApiClient.Models
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject NotificationService Notify
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view users.</div>
+        }
+        else
+        {
+            <div>
+                <h2 style="margin-bottom: 15px;">Users</h2>
+
+                @if (_loading)
+                {
+                    <div style="padding: 40px; text-align: center; color: #888;">Loading...</div>
+                }
+                else
+                {
+                    <DxGrid Data="@_users"
+                            KeyFieldName="Id"
+                            PageSize="20"
+                            ShowSearchBox="true"
+                            ColumnResizeMode="GridColumnResizeMode.NextColumn">
+                        <Columns>
+                            <DxGridDataColumn FieldName="FirstName" Caption="First Name" />
+                            <DxGridDataColumn FieldName="LastName" Caption="Last Name" />
+                            <DxGridDataColumn FieldName="Email" Caption="Email" />
+                            <DxGridDataColumn FieldName="Roles" Caption="Roles" AllowSort="false">
+                                <CellDisplayTemplate>
+                                    @{
+                                        var user = (UserResponse)context.DataItem;
+                                        @(string.Join(", ", user.Roles ?? new List<string>()))
+                                    }
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="IsActive" Caption="Active" Width="80px" />
+                            @if (_canEdit || _canDelete)
+                            {
+                                <DxGridDataColumn FieldName="Id" Caption="Actions" AllowSort="false" Width="160px">
+                                    <CellDisplayTemplate>
+                                        @{
+                                            var user = (UserResponse)context.DataItem;
+                                        }
+                                        <div style="display: flex; gap: 6px;">
+                                            @if (_canEdit)
+                                            {
+                                                <DxButton Text="Edit" RenderStyle="ButtonRenderStyle.Primary" RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                          Click="@(() => OpenEdit(user))" />
+                                            }
+                                            @if (_canDelete)
+                                            {
+                                                <DxButton Text="Delete" RenderStyle="ButtonRenderStyle.Danger" RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                          Click="@(() => ConfirmDelete(user))" />
+                                            }
+                                        </div>
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+                            }
+                        </Columns>
+                    </DxGrid>
+
+                    @if (_canCreate)
+                    {
+                        <div style="margin-top: 10px;">
+                            <DxButton Text="+ Add User" RenderStyle="ButtonRenderStyle.Primary" Click="@OpenCreate" />
+                        </div>
+                    }
+                }
+            </div>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <div style="padding: 40px; text-align: center;">
+            <p>Please log in to access this page.</p>
+            <DxButton Text="Log In" RenderStyle="ButtonRenderStyle.Primary"
+                      Click="@(() => Navigation.NavigateTo("blazor/login"))" />
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@* Create/Edit Popup *@
+<DxPopup @bind-Visible="_popupVisible"
+         HeaderText="@(_editingUser != null ? "Edit User" : "New User")"
+         Width="500px"
+         ShowCloseButton="true">
+    <BodyContentTemplate Context="popupContext">
+        <div style="padding: 10px;">
+            <DxFormLayout>
+                <DxFormLayoutItem Caption="Email" ColSpanMd="12">
+                    <DxTextBox @bind-Text="_formEmail" />
+                </DxFormLayoutItem>
+                @if (_editingUser == null)
+                {
+                    <DxFormLayoutItem Caption="Password" ColSpanMd="12">
+                        <DxTextBox @bind-Text="_formPassword" Password="true" />
+                    </DxFormLayoutItem>
+                }
+                else
+                {
+                    <DxFormLayoutItem Caption="Reset Password (optional)" ColSpanMd="12">
+                        <DxTextBox @bind-Text="_formPassword" Password="true" />
+                    </DxFormLayoutItem>
+                }
+                <DxFormLayoutItem Caption="First Name" ColSpanMd="6">
+                    <DxTextBox @bind-Text="_formFirstName" />
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="Last Name" ColSpanMd="6">
+                    <DxTextBox @bind-Text="_formLastName" />
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="Roles" ColSpanMd="12">
+                    <DxTagBox Data="@_availableRoles"
+                              @bind-Values="_selectedRoles"
+                              ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                </DxFormLayoutItem>
+            </DxFormLayout>
+
+            <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+                <DxButton Text="Cancel" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline"
+                          Click="@(() => _popupVisible = false)" />
+                <DxButton Text="Save" RenderStyle="ButtonRenderStyle.Primary" Click="@HandleSave" />
+            </div>
+        </div>
+    </BodyContentTemplate>
+</DxPopup>
+
+@* Delete Confirmation Popup *@
+<DxPopup @bind-Visible="_confirmVisible"
+         HeaderText="Confirm Delete"
+         Width="400px"
+         ShowCloseButton="true">
+    <BodyContentTemplate Context="deleteContext">
+        <div style="padding: 10px;">
+            <p>Are you sure you want to delete user <strong>@_userToDelete?.Email</strong>?</p>
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <DxButton Text="Cancel" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline"
+                          Click="@(() => _confirmVisible = false)" />
+                <DxButton Text="Delete" RenderStyle="ButtonRenderStyle.Danger" Click="@HandleDelete" />
+            </div>
+        </div>
+    </BodyContentTemplate>
+</DxPopup>
+
+@code {
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private bool _canCreate;
+    private bool _canEdit;
+    private bool _canDelete;
+    private bool _loading = true;
+    private List<UserResponse> _users = new();
+    private List<string> _availableRoles = new();
+
+    private bool _popupVisible;
+    private UserResponse? _editingUser;
+    private string _formEmail = "";
+    private string _formPassword = "";
+    private string _formFirstName = "";
+    private string _formLastName = "";
+    private IEnumerable<string> _selectedRoles = Enumerable.Empty<string>();
+
+    private bool _confirmVisible;
+    private UserResponse? _userToDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.UsersView);
+        _canCreate = _authProvider.HasPermission(Permissions.UsersCreate);
+        _canEdit = _authProvider.HasPermission(Permissions.UsersEdit);
+        _canDelete = _authProvider.HasPermission(Permissions.UsersDelete);
+        if (!_hasPermission) return;
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            _loading = true;
+            var usersTask = Api.Api.Users.GetAsync();
+            var rolesTask = Api.Api.Users.Roles.GetAsync();
+            await Task.WhenAll(usersTask, rolesTask);
+            _users = (await usersTask) ?? new();
+            _availableRoles = (await rolesTask) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load users: " + ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenCreate()
+    {
+        _editingUser = null;
+        _formEmail = "";
+        _formPassword = "";
+        _formFirstName = "";
+        _formLastName = "";
+        _selectedRoles = Enumerable.Empty<string>();
+        _popupVisible = true;
+    }
+
+    private void OpenEdit(UserResponse user)
+    {
+        _editingUser = user;
+        _formEmail = user.Email ?? "";
+        _formPassword = "";
+        _formFirstName = user.FirstName ?? "";
+        _formLastName = user.LastName ?? "";
+        _selectedRoles = user.Roles ?? new List<string>();
+        _popupVisible = true;
+    }
+
+    private async Task HandleSave()
+    {
+        try
+        {
+            if (_editingUser != null)
+            {
+                var request = new UpdateUserRequest
+                {
+                    Email = _formEmail.Trim(),
+                    FirstName = _formFirstName.Trim(),
+                    LastName = _formLastName.Trim(),
+                    Roles = _selectedRoles.ToList()
+                };
+                await Api.Api.Users[_editingUser.Id!].PutAsync(request);
+            }
+            else
+            {
+                var request = new CreateUserRequest
+                {
+                    Email = _formEmail.Trim(),
+                    Password = _formPassword,
+                    FirstName = _formFirstName.Trim(),
+                    LastName = _formLastName.Trim(),
+                    Roles = _selectedRoles.ToList()
+                };
+                await Api.Api.Users.PostAsync(request);
+            }
+
+            _popupVisible = false;
+            await LoadData();
+            Notify.Success("User saved successfully");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to save user: " + ex.Message);
+        }
+    }
+
+    private void ConfirmDelete(UserResponse user)
+    {
+        _userToDelete = user;
+        _confirmVisible = true;
+    }
+
+    private async Task HandleDelete()
+    {
+        if (_userToDelete == null) return;
+        try
+        {
+            await Api.Api.Users[_userToDelete.Id!].DeleteAsync();
+            _confirmVisible = false;
+            _userToDelete = null;
+            await LoadData();
+            Notify.Success("User deleted successfully");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to delete user: " + ex.Message);
+        }
+    }
+}
