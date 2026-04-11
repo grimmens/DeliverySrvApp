@@ -1,0 +1,146 @@
+@page "/blazor/allergens"
+@using DeliverySrvApp.BlazorClient.Auth
+@using DeliverySrvApp.BlazorClient.Services
+@using DeliverySrvApp.ApiClient.Models
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject NotificationService Notify
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view allergens.</div>
+        }
+        else
+        {
+            <div>
+                <h2 style="margin-bottom: 15px;">Allergens</h2>
+
+                @if (_loading)
+                {
+                    <div style="padding: 40px; text-align: center; color: #888;">Loading...</div>
+                }
+                else
+                {
+                    <DxGrid @ref="_grid"
+                            Data="@_allergens"
+                            KeyFieldName="Id"
+                            PageSize="20"
+                            ShowSearchBox="true"
+                            EditMode="GridEditMode.EditRow"
+                            EditModelSaving="@OnEditModelSaving"
+                            DataItemDeleting="@OnDataItemDeleting"
+                            ColumnResizeMode="GridColumnResizeMode.NextColumn">
+                        <Columns>
+                            <DxGridCommandColumn Width="160px"
+                                                 NewButtonVisible="@_canCreate"
+                                                 EditButtonVisible="@_canEdit"
+                                                 DeleteButtonVisible="@_canDelete" />
+                            <DxGridDataColumn FieldName="Name" Caption="Name">
+                                <FilterRowCellTemplate>@context.FilterRowValue</FilterRowCellTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="Icon" Caption="Icon" />
+                        </Columns>
+                    </DxGrid>
+                }
+            </div>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <div style="padding: 40px; text-align: center;">
+            <p>Please log in to access this page.</p>
+            <DxButton Text="Log In" RenderStyle="ButtonRenderStyle.Primary"
+                      Click="@(() => Navigation.NavigateTo("blazor/login"))" />
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private IGrid? _grid;
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private bool _canCreate;
+    private bool _canEdit;
+    private bool _canDelete;
+    private bool _loading = true;
+    private List<Allergen> _allergens = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.AllergensView);
+        _canCreate = _authProvider.HasPermission(Permissions.AllergensCreate);
+        _canEdit = _authProvider.HasPermission(Permissions.AllergensEdit);
+        _canDelete = _authProvider.HasPermission(Permissions.AllergensDelete);
+        if (!_hasPermission) return;
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            _loading = true;
+            _allergens = (await Api.Api.Allergens.GetAsync()) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load allergens: " + ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OnEditModelSaving(GridEditModelSavingEventArgs e)
+    {
+        var allergen = (Allergen)e.EditModel;
+        try
+        {
+            var request = new CreateAllergenRequest
+            {
+                Name = allergen.Name?.Trim(),
+                Icon = allergen.Icon?.Trim()
+            };
+
+            if (e.IsNew)
+            {
+                await Api.Api.Allergens.PostAsync(request);
+                Notify.Success("Allergen created successfully");
+            }
+            else
+            {
+                var dataItem = (Allergen)e.DataItem;
+                await Api.Api.Allergens[dataItem.Id!.Value].PutAsync(request);
+                Notify.Success("Allergen updated successfully");
+            }
+
+            _allergens = (await Api.Api.Allergens.GetAsync()) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to save allergen: " + ex.Message);
+            e.Cancel = true;
+        }
+    }
+
+    private async Task OnDataItemDeleting(GridDataItemDeletingEventArgs e)
+    {
+        var allergen = (Allergen)e.DataItem;
+        try
+        {
+            await Api.Api.Allergens[allergen.Id!.Value].DeleteAsync();
+            _allergens = (await Api.Api.Allergens.GetAsync()) ?? new();
+            Notify.Success("Allergen deleted successfully");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to delete allergen: " + ex.Message);
+            e.Cancel = true;
+        }
+    }
+}
