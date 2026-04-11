@@ -1,0 +1,638 @@
+@page "/blazor/orders/{Id:int}"
+@using DeliverySrvApp.BlazorClient.Utils
+@using DeliverySrvApp.BlazorClient.Auth
+@using DeliverySrvApp.BlazorClient.Services
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject NotificationService Notify
+
+<AuthorizeView>
+    <Authorized>
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view orders.</div>
+        }
+        else if (_loading)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">Loading...</div>
+        }
+        else if (_order == null)
+        {
+            <div style="padding: 40px; text-align: center;">
+                Order not found.
+                <DxButton Text="Back to Orders" RenderStyle="ButtonRenderStyle.Link" Click="@(() => Navigation.NavigateTo("blazor/orders"))" />
+            </div>
+        }
+        else
+        {
+            <DxButton Text="← Back to Orders"
+                      RenderStyle="ButtonRenderStyle.Link"
+                      Click="@(() => Navigation.NavigateTo("blazor/orders"))" />
+
+            @* Header *@
+            <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; padding: 16px 20px; background: #fff; border: 1px solid #e0e0e0; border-radius: 6px;">
+                <h2 style="margin: 0;">Order #@_order.Id</h2>
+                <span style="display: inline-block; padding: 4px 14px; border-radius: 12px; background-color: @(_order.CurrentStatus?.Color ?? "#888"); color: #fff; font-size: 13px; font-weight: 600;">
+                    @(_order.CurrentStatus?.Name ?? "Unknown")
+                </span>
+                <span style="color: #666; font-weight: 500;">@_order.OrderType</span>
+                <span style="color: #999; font-size: 13px;">Created: @DateFormatUtils.FormatDateTime(_order.CreatedAt)</span>
+
+                @if (_authProvider.HasPermission(Permissions.OrdersDelete))
+                {
+                    <DxButton Text="Delete Order"
+                              RenderStyle="ButtonRenderStyle.Danger"
+                              Click="@(async () => await HandleDelete())"
+                              style="margin-left: auto;" />
+                }
+            </div>
+
+            @* Customer Info *@
+            <div class="section-card">
+                <div class="section-header">Customer</div>
+                <div class="section-body">
+                    <div style="display: flex; gap: 30px; flex-wrap: wrap;">
+                        @if (!string.IsNullOrEmpty(_order.CustomerName))
+                        {
+                            <div><strong>Name:</strong> @_order.CustomerName</div>
+                        }
+                        @if (!string.IsNullOrEmpty(_order.CustomerPhone))
+                        {
+                            <div><strong>Phone:</strong> @_order.CustomerPhone</div>
+                        }
+                        @if (!string.IsNullOrEmpty(_order.CustomerAddress))
+                        {
+                            <div><strong>Address:</strong> @_order.CustomerAddress</div>
+                        }
+                        @if (!string.IsNullOrEmpty(_order.Notes))
+                        {
+                            <div style="flex-basis: 100%;"><strong>Notes:</strong> @_order.Notes</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @* Line Items *@
+            <div class="section-card">
+                <div class="section-header">Line Items</div>
+                <div class="section-body">
+                    <DxGrid Data="@_lineItems"
+                            KeyFieldName="Id"
+                            ShowGroupPanel="false"
+                            CssClass="line-items-grid">
+                        <Columns>
+                            <DxGridDataColumn FieldName="MenuItemName" Caption="Menu Item" />
+                            <DxGridDataColumn FieldName="VariationName" Caption="Variation" />
+                            <DxGridDataColumn FieldName="Quantity" Caption="Qty" Width="60px" />
+                            <DxGridDataColumn FieldName="UnitPrice" Caption="Unit Price" Width="100px" DisplayFormat="c" />
+                            <DxGridDataColumn FieldName="SidesText" Caption="Sides" />
+                            <DxGridDataColumn FieldName="ToppingsText" Caption="Toppings" />
+                            <DxGridDataColumn FieldName="DiscountSum" Caption="Discounts" Width="100px" DisplayFormat="c" />
+                            <DxGridDataColumn FieldName="LineTotal" Caption="Line Total" Width="110px" DisplayFormat="c" />
+                            <DxGridDataColumn FieldName="SpecialInstructions" Caption="Instructions" />
+                            @if (_authProvider.HasPermission(Permissions.OrdersApplyDiscount))
+                            {
+                                <DxGridDataColumn Caption=" " Width="130px" FieldName="Id">
+                                    <CellDisplayTemplate Context="cellContext">
+                                        @{
+                                            var item = (LineItemRow)cellContext.DataItem;
+                                        }
+                                        <DxButton Text="Add Discount"
+                                                  RenderStyle="ButtonRenderStyle.Link"
+                                                  Click="@(() => OpenDiscountPopup(item.Id))" />
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+                            }
+                        </Columns>
+                    </DxGrid>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+                @* Order Totals *@
+                <div class="section-card" style="flex: 0 0 280px;">
+                    <div class="section-header">Order Totals</div>
+                    <div class="section-body">
+                        <table style="border-collapse: collapse; width: 100%;">
+                            <tbody>
+                                <tr>
+                                    <td style="padding: 4px 16px 4px 0; color: #555;">SubTotal:</td>
+                                    <td style="text-align: right;">@FormatCurrency(_order.SubTotal)</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 4px 16px 4px 0; color: #555;">Discount Total:</td>
+                                    <td style="text-align: right;">@FormatCurrency(_order.DiscountTotal)</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 4px 16px 4px 0; color: #555;">Tax:</td>
+                                    <td style="text-align: right;">@FormatCurrency(_order.TaxAmount)</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 4px 16px 4px 0; color: #555;">Delivery Fee:</td>
+                                    <td style="text-align: right;">@FormatCurrency(_order.DeliveryFee)</td>
+                                </tr>
+                                <tr style="font-weight: 700; border-top: 2px solid #333;">
+                                    <td style="padding: 8px 16px 4px 0;">Total:</td>
+                                    <td style="text-align: right; padding-top: 8px;">@FormatCurrency(_order.TotalAmount)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                @* Status Actions *@
+                @if (_authProvider.HasPermission(Permissions.OrdersUpdateStatus) && _transitions.Count > 0)
+                {
+                    <div class="section-card" style="flex: 1; min-width: 200px;">
+                        <div class="section-header">Status Actions</div>
+                        <div class="section-body">
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                @foreach (var t in _transitions)
+                                {
+                                    var transition = t;
+                                    var isCancelled = (transition.ToStatus?.Name?.ToLowerInvariant() ?? "") == "cancelled";
+                                    <DxButton Text="@(transition.ToStatus?.Name ?? $"Status {transition.ToStatusId}")"
+                                              RenderStyle="@(isCancelled ? ButtonRenderStyle.Danger : ButtonRenderStyle.Secondary)"
+                                              Click="@(() => OpenStatusPopup(transition))" />
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            @* Assignments *@
+            <div class="section-card">
+                <div class="section-header">Assignments</div>
+                <div class="section-body">
+                    @if (_activeAssignments.Count > 0)
+                    {
+                        <table style="border-collapse: collapse; width: 100%; max-width: 600px;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid #ddd; text-align: left;">
+                                    <th style="padding: 8px 12px 8px 0;">User</th>
+                                    <th style="padding: 8px 12px 8px 0;">Role</th>
+                                    <th style="padding: 8px 12px 8px 0;">Assigned</th>
+                                    @if (_authProvider.HasPermission(Permissions.OrdersAssign))
+                                    {
+                                        <th></th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var a in _activeAssignments)
+                                {
+                                    var assignment = a;
+                                    <tr style="border-bottom: 1px solid #eee;">
+                                        <td style="padding: 8px 12px 8px 0;">@assignment.UserId</td>
+                                        <td style="padding: 8px 12px 8px 0;">@assignment.Role</td>
+                                        <td style="padding: 8px 12px 8px 0;">@DateFormatUtils.FormatDateTime(assignment.AssignedAt)</td>
+                                        @if (_authProvider.HasPermission(Permissions.OrdersAssign))
+                                        {
+                                            <td>
+                                                <DxButton Text="Unassign"
+                                                          RenderStyle="ButtonRenderStyle.Danger"
+                                                          SizeMode="SizeMode.Small"
+                                                          Click="@(async () => await HandleUnassign(assignment.Id ?? 0))" />
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    else
+                    {
+                        <p style="color: #888; margin: 0 0 10px;">No active assignments.</p>
+                    }
+                    @if (_authProvider.HasPermission(Permissions.OrdersAssign))
+                    {
+                        <DxButton Text="+ Assign User"
+                                  RenderStyle="ButtonRenderStyle.Light"
+                                  Click="OpenAssignPopup"
+                                  style="margin-top: 8px;" />
+                    }
+                </div>
+            </div>
+
+            @* Status History *@
+            <div class="section-card">
+                <div class="section-header">Status History</div>
+                <div class="section-body">
+                    @if (_statusHistory.Count > 0)
+                    {
+                        <div style="border-left: 3px solid #337ab7; padding-left: 16px;">
+                            @for (var i = 0; i < _statusHistory.Count; i++)
+                            {
+                                var sh = _statusHistory[i];
+                                <div style="margin-bottom: 14px; padding-bottom: 10px; @(i < _statusHistory.Count - 1 ? "border-bottom: 1px solid #f0f0f0;" : "")">
+                                    <div style="font-weight: 600;">
+                                        @(sh.OrderStatus?.Name ?? $"Status {sh.OrderStatusId}")
+                                    </div>
+                                    <div style="font-size: 12px; color: #888;">
+                                        @DateFormatUtils.FormatDateTime(sh.CreatedAt)
+                                        @if (!string.IsNullOrEmpty(sh.ChangedByUserId))
+                                        {
+                                            <span> &mdash; by @sh.ChangedByUserId</span>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(sh.Notes))
+                                    {
+                                        <div style="font-size: 13px; color: #555; margin-top: 4px;">@sh.Notes</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p style="color: #888; margin: 0;">No status history.</p>
+                    }
+                </div>
+            </div>
+
+            @* Status Change Popup *@
+            <DxPopup @bind-Visible="_statusPopupVisible"
+                     HeaderText="@($"Change to {_statusTarget?.ToStatus?.Name ?? "Status"}")"
+                     Width="420px"
+                     ShowCloseButton="true">
+                <BodyContentTemplate Context="statusCtx">
+                    <div style="display: flex; flex-direction: column; gap: 12px; padding: 10px;">
+                        @{
+                            var targetName = _statusTarget?.ToStatus?.Name?.ToLowerInvariant() ?? "";
+                        }
+                        @if (targetName == "cancelled")
+                        {
+                            <DxMemo @bind-Text="_statusNotes"
+                                    NullText="Cancellation Reason (required)"
+                                    Rows="3" />
+                        }
+                        else if (targetName == "outfordelivery")
+                        {
+                            <DxTextBox @bind-Text="_statusNotes"
+                                       NullText="Driver / Vehicle Info" />
+                        }
+                        else if (targetName == "delivered")
+                        {
+                            <DxTextBox @bind-Text="_statusNotes"
+                                       NullText="Delivery Confirmation Notes" />
+                        }
+                        else
+                        {
+                            <DxTextBox @bind-Text="_statusNotes"
+                                       NullText="Notes (optional)" />
+                        }
+                        <DxButton Text="@(_submitting ? "Saving..." : (targetName == "cancelled" ? "Cancel Order" : $"Move to {_statusTarget?.ToStatus?.Name ?? "Status"}"))"
+                                  RenderStyle="@(targetName == "cancelled" ? ButtonRenderStyle.Danger : ButtonRenderStyle.Secondary)"
+                                  Click="HandleStatusChange"
+                                  Enabled="@(!_submitting && !(targetName == "cancelled" && string.IsNullOrWhiteSpace(_statusNotes)))" />
+                    </div>
+                </BodyContentTemplate>
+            </DxPopup>
+
+            @* Assign User Popup *@
+            <DxPopup @bind-Visible="_assignPopupVisible"
+                     HeaderText="Assign User"
+                     Width="400px"
+                     ShowCloseButton="true">
+                <BodyContentTemplate Context="assignCtx">
+                    <div style="display: flex; flex-direction: column; gap: 12px; padding: 10px;">
+                        <DxComboBox Data="@_users"
+                                    TextFieldName="Email"
+                                    ValueFieldName="Id"
+                                    @bind-Value="_assignUserId"
+                                    NullText="Select user"
+                                    SearchMode="ListSearchMode.AutoSearch" />
+                        <DxComboBox Data="@_assignmentRoles"
+                                    @bind-Value="_assignRole"
+                                    NullText="Select role" />
+                        <DxButton Text="@(_submitting ? "Assigning..." : "Assign")"
+                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                  Click="HandleAssign"
+                                  Enabled="@(!_submitting)" />
+                    </div>
+                </BodyContentTemplate>
+            </DxPopup>
+
+            @* Add Discount Popup *@
+            <DxPopup @bind-Visible="_discountPopupVisible"
+                     HeaderText="Add Discount"
+                     Width="400px"
+                     ShowCloseButton="true">
+                <BodyContentTemplate Context="discountCtx">
+                    <div style="display: flex; flex-direction: column; gap: 12px; padding: 10px;">
+                        <DxComboBox Data="@_discountTypes"
+                                    @bind-Value="_discountType"
+                                    NullText="Discount Type" />
+                        <DxSpinEdit @bind-Value="_discountValue"
+                                    MinValue="0"
+                                    NullText="Value" />
+                        <DxTextBox @bind-Text="_discountReason"
+                                   NullText="Reason (optional)" />
+                        <DxButton Text="@(_submitting ? "Applying..." : "Apply Discount")"
+                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                  Click="HandleAddDiscount"
+                                  Enabled="@(!_submitting)" />
+                    </div>
+                </BodyContentTemplate>
+            </DxPopup>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <div style="padding: 40px; text-align: center; color: #888;">Please log in to view this order.</div>
+    </NotAuthorized>
+</AuthorizeView>
+
+<style>
+    .section-card {
+        margin-bottom: 20px;
+        background: #fff;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .section-header {
+        padding: 10px 16px;
+        background: #f5f6f8;
+        border-bottom: 1px solid #e0e0e0;
+        font-weight: 600;
+        font-size: 13px;
+        text-transform: uppercase;
+        color: #555;
+    }
+    .section-body {
+        padding: 16px;
+    }
+</style>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private bool _loading = true;
+    private ApiClient.Models.Order? _order;
+    private List<ApiClient.Models.OrderStatusTransition> _transitions = new();
+    private List<LineItemRow> _lineItems = new();
+    private List<ApiClient.Models.OrderUserAssignment> _activeAssignments = new();
+    private List<ApiClient.Models.OrderStatusHistory> _statusHistory = new();
+
+    // Status change state
+    private bool _statusPopupVisible;
+    private ApiClient.Models.OrderStatusTransition? _statusTarget;
+    private string? _statusNotes;
+
+    // Assign state
+    private bool _assignPopupVisible;
+    private List<ApiClient.Models.UserResponse> _users = new();
+    private string? _assignUserId;
+    private string? _assignRole;
+    private readonly List<string> _assignmentRoles = new() { "Driver", "Cashier", "Manager", "Preparer" };
+
+    // Discount state
+    private bool _discountPopupVisible;
+    private int _discountLineItemId;
+    private string _discountType = "Fixed";
+    private decimal _discountValue;
+    private string? _discountReason;
+    private readonly List<string> _discountTypes = new() { "Fixed", "Percentage" };
+
+    private bool _submitting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.OrdersView);
+        if (!_hasPermission) return;
+
+        await LoadOrder();
+    }
+
+    private async Task LoadOrder()
+    {
+        try
+        {
+            _loading = true;
+            _order = await Api.Api.Orders[Id].GetAsync();
+            if (_order == null) return;
+
+            // Build line item rows
+            _lineItems = (_order.LineItems ?? new())
+                .Select(li => new LineItemRow
+                {
+                    Id = li.Id ?? 0,
+                    MenuItemName = li.MenuItem?.Name ?? li.MenuItemId?.ToString() ?? "",
+                    VariationName = li.Variation?.Name ?? "",
+                    Quantity = li.Quantity ?? 0,
+                    UnitPrice = li.UnitPrice ?? 0,
+                    SidesText = string.Join(", ", (li.Sides ?? new()).Select(s => s.Side?.Name ?? s.SideId?.ToString() ?? "")),
+                    ToppingsText = string.Join(", ", (li.Toppings ?? new()).Select(t => t.Topping?.Name ?? t.ToppingId?.ToString() ?? "")),
+                    DiscountSum = (li.Discounts ?? new()).Sum(d => d.DiscountValue ?? 0),
+                    LineTotal = li.LineTotal ?? 0,
+                    SpecialInstructions = li.SpecialInstructions ?? "",
+                })
+                .ToList();
+
+            _activeAssignments = (_order.UserAssignments ?? new())
+                .Where(a => a.IsActive == true)
+                .ToList();
+
+            _statusHistory = (_order.StatusHistory ?? new())
+                .OrderBy(sh => sh.CreatedAt)
+                .ToList();
+
+            // Load transitions
+            if (_order.CurrentStatusId.HasValue)
+            {
+                try
+                {
+                    var result = await Api.Api.Orders.Statuses[_order.CurrentStatusId.Value].Transitions.GetAsync();
+                    _transitions = result ?? new();
+                }
+                catch
+                {
+                    _transitions = new();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load order: " + ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenStatusPopup(ApiClient.Models.OrderStatusTransition transition)
+    {
+        _statusTarget = transition;
+        _statusNotes = "";
+        _statusPopupVisible = true;
+    }
+
+    private async Task HandleStatusChange()
+    {
+        if (_statusTarget == null) return;
+
+        var targetName = _statusTarget.ToStatus?.Name?.ToLowerInvariant() ?? "";
+        if (targetName == "cancelled" && string.IsNullOrWhiteSpace(_statusNotes))
+        {
+            Notify.Warning("Please provide a cancellation reason");
+            return;
+        }
+
+        _submitting = true;
+        try
+        {
+            await Api.Api.Orders[Id].Status.PutAsync(new ApiClient.Models.UpdateStatusRequest
+            {
+                StatusId = _statusTarget.ToStatusId,
+                Notes = string.IsNullOrWhiteSpace(_statusNotes) ? null : _statusNotes,
+            });
+            Notify.Success("Status updated");
+            _statusPopupVisible = false;
+            await LoadOrder();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to update status: " + ex.Message);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private async Task OpenAssignPopup()
+    {
+        try
+        {
+            var result = await Api.Api.Users.GetAsync();
+            _users = result ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load users: " + ex.Message);
+        }
+        _assignUserId = null;
+        _assignRole = null;
+        _assignPopupVisible = true;
+    }
+
+    private async Task HandleAssign()
+    {
+        if (string.IsNullOrEmpty(_assignUserId) || string.IsNullOrEmpty(_assignRole))
+        {
+            Notify.Warning("Please select a user and role");
+            return;
+        }
+
+        _submitting = true;
+        try
+        {
+            await Api.Api.Orders[Id].Assign.PostAsync(new ApiClient.Models.AssignUserRequest
+            {
+                UserId = _assignUserId,
+                Role = _assignRole,
+            });
+            Notify.Success("User assigned");
+            _assignPopupVisible = false;
+            await LoadOrder();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to assign: " + ex.Message);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private async Task HandleUnassign(int assignmentId)
+    {
+        try
+        {
+            await Api.Api.Orders[Id].Assign[assignmentId].DeleteAsync();
+            Notify.Success("User unassigned");
+            await LoadOrder();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to unassign: " + ex.Message);
+        }
+    }
+
+    private void OpenDiscountPopup(int lineItemId)
+    {
+        _discountLineItemId = lineItemId;
+        _discountType = "Fixed";
+        _discountValue = 0;
+        _discountReason = "";
+        _discountPopupVisible = true;
+    }
+
+    private async Task HandleAddDiscount()
+    {
+        if (_discountValue <= 0)
+        {
+            Notify.Warning("Discount value must be greater than 0");
+            return;
+        }
+
+        _submitting = true;
+        try
+        {
+            await Api.Api.Orders[Id].Items[_discountLineItemId].Discount.PostAsync(new ApiClient.Models.ApplyDiscountRequest
+            {
+                DiscountType = _discountType,
+                DiscountValue = (double)_discountValue,
+                Reason = string.IsNullOrWhiteSpace(_discountReason) ? null : _discountReason,
+            });
+            Notify.Success("Discount applied");
+            _discountPopupVisible = false;
+            await LoadOrder();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to apply discount: " + ex.Message);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private async Task HandleDelete()
+    {
+        try
+        {
+            await Api.Api.Orders[Id].DeleteAsync();
+            Notify.Success("Order deleted");
+            Navigation.NavigateTo("blazor/orders");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to delete order: " + ex.Message);
+        }
+    }
+
+    private static string FormatCurrency(double? value) => $"${(value ?? 0):F2}";
+
+    public class LineItemRow
+    {
+        public int Id { get; set; }
+        public string MenuItemName { get; set; } = "";
+        public string VariationName { get; set; } = "";
+        public int Quantity { get; set; }
+        public double UnitPrice { get; set; }
+        public string SidesText { get; set; } = "";
+        public string ToppingsText { get; set; } = "";
+        public double DiscountSum { get; set; }
+        public double LineTotal { get; set; }
+        public string SpecialInstructions { get; set; } = "";
+    }
+}
