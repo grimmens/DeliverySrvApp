@@ -1,0 +1,631 @@
+@page "/blazor/orders/new"
+@using DeliverySrvApp.BlazorClient.Auth
+@using DeliverySrvApp.BlazorClient.Services
+@using DeliverySrvApp.ApiClient.Models
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject NotificationService Notify
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to create orders.</div>
+        }
+        else
+        {
+            <div style="max-width: 900px; margin: 0 auto;">
+                <DxButton Text="@("\u2190 Back to Orders")"
+                          RenderStyle="ButtonRenderStyle.Link"
+                          Click="@(() => Navigation.NavigateTo("blazor/orders"))" />
+
+                <h2>New Order</h2>
+
+                @* Order Type *@
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Order Type</label>
+                    <DxRadioGroup Items="@_orderTypes"
+                                  @bind-Value="_orderType"
+                                  CssClass="radio-horizontal" />
+                </div>
+
+                @* Customer Information *@
+                <div class="section-card">
+                    <h3 style="margin: 0 0 12px 0;">Customer Information</h3>
+                    <DxFormLayout>
+                        <DxFormLayoutGroup ColCount="2">
+                            <DxFormLayoutItem Caption="Name *" ColSpanMd="1">
+                                <DxTextBox @bind-Text="_customerName"
+                                           NullText="Customer name"
+                                           CssClass="@(_submitted && string.IsNullOrWhiteSpace(_customerName) ? "invalid-field" : "")" />
+                                @if (_submitted && string.IsNullOrWhiteSpace(_customerName))
+                                {
+                                    <div class="field-error">Customer name is required</div>
+                                }
+                            </DxFormLayoutItem>
+                            <DxFormLayoutItem Caption="Phone" ColSpanMd="1">
+                                <DxTextBox @bind-Text="_customerPhone"
+                                           NullText="Phone number"
+                                           CssClass="@(_submitted && HasPhoneError() ? "invalid-field" : "")" />
+                                @if (_submitted && HasPhoneError())
+                                {
+                                    <div class="field-error">Phone number must have at least 7 digits</div>
+                                }
+                            </DxFormLayoutItem>
+                        </DxFormLayoutGroup>
+                        <DxFormLayoutItem Caption="Email">
+                            <DxTextBox @bind-Text="_customerEmail"
+                                       NullText="Email address"
+                                       CssClass="@(_submitted && HasEmailError() ? "invalid-field" : "")" />
+                            @if (_submitted && HasEmailError())
+                            {
+                                <div class="field-error">Please enter a valid email address</div>
+                            }
+                        </DxFormLayoutItem>
+                        @if (_orderType == "Delivery")
+                        {
+                            <DxFormLayoutItem Caption="Delivery Address *">
+                                <DxTextBox @bind-Text="_customerAddress"
+                                           NullText="Delivery address"
+                                           CssClass="@(_submitted && _orderType == "Delivery" && string.IsNullOrWhiteSpace(_customerAddress) ? "invalid-field" : "")" />
+                                @if (_submitted && string.IsNullOrWhiteSpace(_customerAddress))
+                                {
+                                    <div class="field-error">Delivery address is required</div>
+                                }
+                            </DxFormLayoutItem>
+                        }
+                        <DxFormLayoutItem Caption="Notes">
+                            <DxMemo @bind-Text="_notes" NullText="Order notes" Rows="3" />
+                        </DxFormLayoutItem>
+                    </DxFormLayout>
+                </div>
+
+                @* Line Items *@
+                <div class="section-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h3 style="margin: 0 0 12px 0;">Order Items</h3>
+                        <DxButton Text="+ Add Item" RenderStyle="ButtonRenderStyle.Primary" Click="@OpenAddItemPopup" />
+                    </div>
+
+                    @if (_lineItems.Count == 0)
+                    {
+                        <p style="color: #999; font-style: italic;">No items added yet. Click "Add Item" to start.</p>
+                    }
+
+                    @foreach (var item in _lineItems)
+                    {
+                        <div style="background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 12px; margin-top: 10px;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                <div style="flex: 1;">
+                                    <strong>@item.MenuItemName</strong>
+                                    @if (!string.IsNullOrEmpty(item.VariationName))
+                                    {
+                                        <span style="color: #666;"> (@item.VariationName)</span>
+                                    }
+                                    <span style="color: #888; margin-left: 8px;">$@item.UnitPrice.ToString("F2") ea</span>
+                                    @if (item.Sides.Count > 0)
+                                    {
+                                        <div style="font-size: 12px; color: #666; margin-top: 2px;">
+                                            Sides: @string.Join(", ", item.Sides.Select(s => s.Quantity > 1 ? $"{s.Name} x{s.Quantity}" : s.Name))
+                                        </div>
+                                    }
+                                    @if (item.Toppings.Count > 0)
+                                    {
+                                        <div style="font-size: 12px; color: #666; margin-top: 2px;">
+                                            Toppings: @string.Join(", ", item.Toppings.Select(t => t.Name))
+                                        </div>
+                                    }
+                                </div>
+                                <div style="text-align: right; min-width: 120px;">
+                                    <div style="font-weight: 600; margin-bottom: 4px;">$@LineItemTotal(item).ToString("F2")</div>
+                                    <div style="display: flex; align-items: center; gap: 4px; justify-content: flex-end;">
+                                        <DxButton IconCssClass="oi oi-minus" RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                  Click="@(() => UpdateLineItemQty(item, -1))" />
+                                        <span style="min-width: 24px; text-align: center;">@item.Quantity</span>
+                                        <DxButton IconCssClass="oi oi-plus" RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                  Click="@(() => UpdateLineItemQty(item, 1))" />
+                                        <DxButton IconCssClass="oi oi-trash" RenderStyleMode="ButtonRenderStyleMode.Contained"
+                                                  RenderStyle="ButtonRenderStyle.Danger"
+                                                  Click="@(() => RemoveLineItem(item))" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="margin-top: 6px;">
+                                <DxTextBox @bind-Text="item.SpecialInstructions" NullText="Special instructions..." />
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @* Order Summary *@
+                <div class="section-card">
+                    <h3 style="margin: 0 0 12px 0;">Order Summary</h3>
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px;">
+                        <span>Subtotal</span><span>$@SubTotal.ToString("F2")</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px;">
+                        <span>Tax (8%)</span><span>$@TaxAmount.ToString("F2")</span>
+                    </div>
+                    @if (_orderType == "Delivery")
+                    {
+                        <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px;">
+                            <span>Delivery Fee</span><span>$@DeliveryFee.ToString("F2")</span>
+                        </div>
+                    }
+                    <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 18px; font-weight: 700; border-top: 2px solid #333; padding-top: 8px; margin-top: 4px;">
+                        <span>Total</span><span>$@GrandTotal.ToString("F2")</span>
+                    </div>
+                </div>
+
+                @* Submit *@
+                <div style="display: flex; gap: 10px; margin-top: 20px; margin-bottom: 40px;">
+                    <DxButton Text="@(_submitting ? "Submitting..." : "Place Order")"
+                              RenderStyle="ButtonRenderStyle.Success"
+                              Click="@HandleSubmit"
+                              Enabled="@(!_submitting && _lineItems.Count > 0)" />
+                    <DxButton Text="Cancel"
+                              RenderStyleMode="ButtonRenderStyleMode.Outline"
+                              Click="@(() => Navigation.NavigateTo("blazor/orders"))" />
+                </div>
+            </div>
+
+            @* Add Item Popup *@
+            <DxPopup @bind-Visible="_popupVisible"
+                     HeaderText="Add Menu Item"
+                     Width="700px"
+                     CloseOnOutsideClick="false"
+                     ShowCloseButton="true">
+                <BodyContentTemplate Context="popupCtx">
+                    <div style="padding: 10px;">
+                        @if (_selectedMenuItem == null)
+                        {
+                            <DxGrid Data="@_menuItems"
+                                    KeyFieldName="Id"
+                                    SelectionMode="GridSelectionMode.Single"
+                                    SelectedDataItemChanged="@OnMenuItemSelected"
+                                    ShowFilterRow="false"
+                                    ShowSearchBox="true">
+                                <Columns>
+                                    <DxGridDataColumn FieldName="Name" Caption="Name" />
+                                    <DxGridDataColumn FieldName="Category" Caption="Category" Width="100px" />
+                                    <DxGridDataColumn FieldName="BasePrice" Caption="Price" Width="80px" DisplayFormat="c" />
+                                </Columns>
+                            </DxGrid>
+                        }
+                        else
+                        {
+                            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                                <DxButton IconCssClass="oi oi-arrow-left" RenderStyleMode="ButtonRenderStyleMode.Text"
+                                          Click="@(() => { _selectedMenuItem = null; })" />
+                                <h3 style="margin: 0;">@_selectedMenuItem.Name</h3>
+                                <span style="color: #888;">$@(_selectedMenuItem.BasePrice?.ToString("F2") ?? "0.00")</span>
+                            </div>
+
+                            @* Variations *@
+                            @if (_availableVariations.Count > 0)
+                            {
+                                <div style="margin-bottom: 15px;">
+                                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Variation</label>
+                                    <DxRadioGroup Items="@_availableVariations"
+                                                  TextFieldName="DisplayText"
+                                                  ValueFieldName="Id"
+                                                  @bind-Value="_selectedVariationId" />
+                                </div>
+                            }
+
+                            @* Sides *@
+                            @if (_availableSides.Count > 0)
+                            {
+                                <div style="margin-bottom: 15px;">
+                                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Sides</label>
+                                    @foreach (var side in _availableSides)
+                                    {
+                                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
+                                            <DxCheckBox Checked="@(_selectedSides.ContainsKey(side.Id!.Value))"
+                                                        CheckedChanged="@((bool val) => ToggleSide(side.Id!.Value, val))" />
+                                            <span style="min-width: 150px;">@side.Name (+$@(side.Price?.ToString("F2") ?? "0.00"))</span>
+                                            @if (_selectedSides.ContainsKey(side.Id!.Value))
+                                            {
+                                                <DxSpinEdit @bind-Value="_selectedSides[side.Id!.Value]"
+                                                            MinValue="1" MaxValue="10" CssClass="side-qty-spin" />
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+
+                            @* Toppings *@
+                            @if (_availableToppings.Count > 0)
+                            {
+                                <div style="margin-bottom: 15px;">
+                                    <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Toppings</label>
+                                    @foreach (var topping in _availableToppings)
+                                    {
+                                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
+                                            <DxCheckBox Checked="@(_selectedToppingIds.Contains(topping.Id!.Value))"
+                                                        CheckedChanged="@((bool val) => ToggleTopping(topping.Id!.Value, val))" />
+                                            <span>@topping.Name (+$@(topping.Price?.ToString("F2") ?? "0.00"))</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+
+                            @* Quantity *@
+                            <div style="margin-bottom: 15px;">
+                                <label style="display: block; font-weight: 600; margin-bottom: 4px; font-size: 13px;">Quantity</label>
+                                <DxSpinEdit @bind-Value="_itemQuantity" MinValue="1" MaxValue="99" CssClass="qty-spin" />
+                            </div>
+
+                            <div style="display: flex; gap: 10px;">
+                                <DxButton Text="Add to Order" RenderStyle="ButtonRenderStyle.Success"
+                                          Click="@ConfirmAddItem"
+                                          Enabled="@(_availableVariations.Count == 0 || _selectedVariationId.HasValue)" />
+                                <DxButton Text="Cancel" RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                          Click="@(() => _popupVisible = false)" />
+                            </div>
+                        }
+                    </div>
+                </BodyContentTemplate>
+            </DxPopup>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <div style="padding: 40px; text-align: center;">
+            <p>Please log in to access this page.</p>
+            <DxButton Text="Log In" RenderStyle="ButtonRenderStyle.Primary"
+                      Click="@(() => Navigation.NavigateTo("blazor/login"))" />
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+<style>
+    .section-card {
+        background: #fafafa;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        padding: 16px;
+        margin-bottom: 16px;
+    }
+
+    .field-error {
+        color: #d9534f;
+        font-size: 12px;
+        margin-top: 2px;
+    }
+
+    .invalid-field {
+        border-color: #d9534f !important;
+    }
+
+    .side-qty-spin {
+        width: 80px;
+    }
+
+    .qty-spin {
+        width: 100px;
+    }
+
+    .radio-horizontal {
+        display: flex;
+        flex-direction: row;
+        gap: 16px;
+    }
+</style>
+
+@code {
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private bool _submitted;
+    private bool _submitting;
+
+    // Customer info
+    private string _customerName = "";
+    private string _customerPhone = "";
+    private string _customerEmail = "";
+    private string _customerAddress = "";
+    private string _notes = "";
+    private string _orderType = "Pickup";
+    private readonly List<string> _orderTypes = new() { "Delivery", "Pickup", "DineIn" };
+
+    // Reference data
+    private List<MenuItem> _menuItems = new();
+    private List<Side> _allSides = new();
+    private List<Topping> _allToppings = new();
+
+    // Line items
+    private List<OrderLineItem> _lineItems = new();
+
+    // Add item popup state
+    private bool _popupVisible;
+    private MenuItem? _selectedMenuItem;
+    private int? _selectedVariationId;
+    private Dictionary<int, int> _selectedSides = new();
+    private List<int> _selectedToppingIds = new();
+    private int _itemQuantity = 1;
+
+    // Computed from selected menu item
+    private List<VariationDisplay> _availableVariations = new();
+    private List<Side> _availableSides = new();
+    private List<Topping> _availableToppings = new();
+
+    // Constants
+    private const double TaxRate = 0.08;
+    private const double DeliveryFeeAmount = 5.00;
+
+    private double SubTotal => _lineItems.Sum(LineItemTotal);
+    private double TaxAmount => Math.Round(SubTotal * TaxRate, 2);
+    private double DeliveryFee => _orderType == "Delivery" ? DeliveryFeeAmount : 0;
+    private double GrandTotal => Math.Round(SubTotal + TaxAmount + DeliveryFee, 2);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.OrdersCreate);
+        if (!_hasPermission) return;
+
+        try
+        {
+            var menuTask = Api.Api.MenuItems.GetAsync();
+            var sidesTask = Api.Api.Sides.GetAsync();
+            var toppingsTask = Api.Api.Toppings.GetAsync();
+            await Task.WhenAll(menuTask, sidesTask, toppingsTask);
+
+            _menuItems = (menuTask.Result ?? new())
+                .Where(i => i.IsAvailable == true).ToList();
+            _allSides = (sidesTask.Result ?? new())
+                .Where(s => s.IsAvailable == true).ToList();
+            _allToppings = (toppingsTask.Result ?? new())
+                .Where(t => t.IsAvailable == true).ToList();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load menu data: " + ex.Message);
+        }
+    }
+
+    private bool HasPhoneError()
+    {
+        if (string.IsNullOrWhiteSpace(_customerPhone)) return false;
+        var digits = new string(_customerPhone.Where(char.IsDigit).ToArray());
+        return digits.Length < 7;
+    }
+
+    private bool HasEmailError()
+    {
+        if (string.IsNullOrWhiteSpace(_customerEmail)) return false;
+        var email = _customerEmail.Trim();
+        return !System.Text.RegularExpressions.Regex.IsMatch(email, @"^[^\s@]+@[^\s@]+\.[^\s@]+$");
+    }
+
+    private bool HasValidationErrors()
+    {
+        if (string.IsNullOrWhiteSpace(_customerName)) return true;
+        if (_orderType == "Delivery" && string.IsNullOrWhiteSpace(_customerAddress)) return true;
+        if (HasPhoneError()) return true;
+        if (HasEmailError()) return true;
+        return false;
+    }
+
+    private void OpenAddItemPopup()
+    {
+        _selectedMenuItem = null;
+        _selectedVariationId = null;
+        _selectedSides = new();
+        _selectedToppingIds = new();
+        _itemQuantity = 1;
+        _availableVariations = new();
+        _availableSides = new();
+        _availableToppings = new();
+        _popupVisible = true;
+    }
+
+    private void OnMenuItemSelected(object? item)
+    {
+        if (item is not MenuItem menuItem) return;
+        _selectedMenuItem = menuItem;
+        _selectedVariationId = null;
+        _selectedSides = new();
+        _selectedToppingIds = new();
+
+        // Available variations
+        _availableVariations = (menuItem.Variations ?? new())
+            .Where(v => v.IsAvailable == true)
+            .Select(v => new VariationDisplay
+            {
+                Id = v.Id!.Value,
+                Name = v.Name ?? "",
+                PriceAdjustment = v.PriceAdjustment ?? 0,
+                DisplayText = $"{v.Name} ({(v.PriceAdjustment >= 0 ? "+" : "")}${v.PriceAdjustment?.ToString("F2") ?? "0.00"})"
+            }).ToList();
+
+        // Auto-select if only one variation
+        if (_availableVariations.Count == 1)
+            _selectedVariationId = _availableVariations[0].Id;
+
+        // Available sides
+        var itemSideIds = (menuItem.MenuItemSides ?? new()).Select(s => s.SideId).ToHashSet();
+        _availableSides = _allSides.Where(s => itemSideIds.Contains(s.Id)).ToList();
+
+        // Available toppings
+        var itemToppingIds = (menuItem.MenuItemToppings ?? new()).Select(t => t.ToppingId).ToHashSet();
+        _availableToppings = _allToppings.Where(t => itemToppingIds.Contains(t.Id)).ToList();
+    }
+
+    private void ToggleSide(int sideId, bool isChecked)
+    {
+        if (isChecked)
+            _selectedSides[sideId] = 1;
+        else
+            _selectedSides.Remove(sideId);
+    }
+
+    private void ToggleTopping(int toppingId, bool isChecked)
+    {
+        if (isChecked)
+            _selectedToppingIds.Add(toppingId);
+        else
+            _selectedToppingIds.Remove(toppingId);
+    }
+
+    private void ConfirmAddItem()
+    {
+        if (_selectedMenuItem == null) return;
+
+        var variation = _availableVariations.FirstOrDefault(v => v.Id == _selectedVariationId);
+        var unitPrice = (_selectedMenuItem.BasePrice ?? 0) + (variation?.PriceAdjustment ?? 0);
+
+        var sidesForItem = _selectedSides.Select(kvp =>
+        {
+            var side = _allSides.FirstOrDefault(s => s.Id == kvp.Key);
+            return new OrderLineItemSide
+            {
+                SideId = kvp.Key,
+                Quantity = kvp.Value,
+                Name = side?.Name ?? "",
+                Price = side?.Price ?? 0
+            };
+        }).ToList();
+
+        var toppingsForItem = _selectedToppingIds.Select(id =>
+        {
+            var topping = _allToppings.FirstOrDefault(t => t.Id == id);
+            return new OrderLineItemTopping
+            {
+                ToppingId = id,
+                Name = topping?.Name ?? "",
+                Price = topping?.Price ?? 0
+            };
+        }).ToList();
+
+        _lineItems.Add(new OrderLineItem
+        {
+            Key = Guid.NewGuid().ToString(),
+            MenuItemId = _selectedMenuItem.Id!.Value,
+            MenuItemName = _selectedMenuItem.Name ?? "",
+            VariationId = _selectedVariationId,
+            VariationName = variation?.Name,
+            Quantity = _itemQuantity,
+            UnitPrice = unitPrice,
+            SidesTotal = sidesForItem.Sum(s => s.Price * s.Quantity),
+            ToppingsTotal = toppingsForItem.Sum(t => t.Price),
+            Sides = sidesForItem,
+            Toppings = toppingsForItem,
+            SpecialInstructions = ""
+        });
+
+        _popupVisible = false;
+    }
+
+    private void UpdateLineItemQty(OrderLineItem item, int delta)
+    {
+        item.Quantity = Math.Max(1, item.Quantity + delta);
+    }
+
+    private void RemoveLineItem(OrderLineItem item)
+    {
+        _lineItems.Remove(item);
+    }
+
+    private static double LineItemTotal(OrderLineItem item)
+    {
+        return (item.UnitPrice + item.SidesTotal + item.ToppingsTotal) * item.Quantity;
+    }
+
+    private async Task HandleSubmit()
+    {
+        _submitted = true;
+
+        if (_lineItems.Count == 0)
+        {
+            Notify.Warning("Please add at least one item to the order.");
+            return;
+        }
+
+        if (HasValidationErrors())
+        {
+            Notify.Warning("Please fix the errors in the form.");
+            return;
+        }
+
+        _submitting = true;
+        try
+        {
+            var request = new CreateOrderRequest
+            {
+                CustomerName = _customerName.Trim(),
+                CustomerPhone = _customerPhone.Trim(),
+                CustomerAddress = _customerAddress.Trim(),
+                Notes = _notes.Trim(),
+                OrderType = _orderType,
+                DeliveryFee = DeliveryFee,
+                TaxAmount = TaxAmount,
+                LineItems = _lineItems.Select(item => new CreateOrderLineItemRequest
+                {
+                    MenuItemId = item.MenuItemId,
+                    VariationId = item.VariationId,
+                    Quantity = item.Quantity,
+                    SpecialInstructions = string.IsNullOrWhiteSpace(item.SpecialInstructions) ? null : item.SpecialInstructions,
+                    Sides = item.Sides.Select(s => new OrderLineItemSideRequest
+                    {
+                        SideId = s.SideId,
+                        Quantity = s.Quantity
+                    }).ToList(),
+                    ToppingIds = item.Toppings.Select(t => (int?)t.ToppingId).ToList()
+                }).ToList()
+            };
+
+            var created = await Api.Api.Orders.PostAsync(request);
+            Notify.Success("Order created successfully!");
+            Navigation.NavigateTo($"blazor/orders/{created?.Id}");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to create order: " + ex.Message);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    // Local view models
+    private class OrderLineItem
+    {
+        public string Key { get; set; } = "";
+        public int MenuItemId { get; set; }
+        public string MenuItemName { get; set; } = "";
+        public int? VariationId { get; set; }
+        public string? VariationName { get; set; }
+        public int Quantity { get; set; } = 1;
+        public double UnitPrice { get; set; }
+        public double SidesTotal { get; set; }
+        public double ToppingsTotal { get; set; }
+        public List<OrderLineItemSide> Sides { get; set; } = new();
+        public List<OrderLineItemTopping> Toppings { get; set; } = new();
+        public string SpecialInstructions { get; set; } = "";
+    }
+
+    private class OrderLineItemSide
+    {
+        public int SideId { get; set; }
+        public int Quantity { get; set; }
+        public string Name { get; set; } = "";
+        public double Price { get; set; }
+    }
+
+    private class OrderLineItemTopping
+    {
+        public int ToppingId { get; set; }
+        public string Name { get; set; } = "";
+        public double Price { get; set; }
+    }
+
+    private class VariationDisplay
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public double PriceAdjustment { get; set; }
+        public string DisplayText { get; set; } = "";
+    }
+}
