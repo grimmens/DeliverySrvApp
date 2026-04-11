@@ -5,6 +5,7 @@ using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using DeliverySrvApp.ApiClient;
 using DeliverySrvApp.BlazorClient;
+using DeliverySrvApp.BlazorClient.Auth;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
