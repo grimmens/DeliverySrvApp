@@ -1,0 +1,159 @@
+@page "/blazor/toppings"
+@using DeliverySrvApp.BlazorClient.Auth
+@using DeliverySrvApp.BlazorClient.Services
+@using DeliverySrvApp.ApiClient.Models
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject NotificationService Notify
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view toppings.</div>
+        }
+        else
+        {
+            <div>
+                <h2 style="margin-bottom: 15px;">Toppings</h2>
+
+                @if (_loading)
+                {
+                    <div style="padding: 40px; text-align: center; color: #888;">Loading...</div>
+                }
+                else
+                {
+                    <DxGrid @ref="_grid"
+                            Data="@_toppings"
+                            KeyFieldName="Id"
+                            PageSize="20"
+                            ShowSearchBox="true"
+                            EditMode="GridEditMode.EditRow"
+                            EditModelSaving="@OnEditModelSaving"
+                            DataItemDeleting="@OnDataItemDeleting"
+                            CustomizeEditModel="@OnCustomizeEditModel"
+                            ColumnResizeMode="GridColumnResizeMode.NextColumn">
+                        <Columns>
+                            <DxGridCommandColumn Width="160px"
+                                                 NewButtonVisible="@_canCreate"
+                                                 EditButtonVisible="@_canEdit"
+                                                 DeleteButtonVisible="@_canDelete" />
+                            <DxGridDataColumn FieldName="Name" Caption="Name">
+                                <FilterRowCellTemplate>@context.FilterRowValue</FilterRowCellTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="Price" Caption="Price" Width="120px" DisplayFormat="c" />
+                            <DxGridDataColumn FieldName="IsAvailable" Caption="Available" Width="110px" />
+                        </Columns>
+                    </DxGrid>
+                }
+            </div>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <div style="padding: 40px; text-align: center;">
+            <p>Please log in to access this page.</p>
+            <DxButton Text="Log In" RenderStyle="ButtonRenderStyle.Primary"
+                      Click="@(() => Navigation.NavigateTo("blazor/login"))" />
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private IGrid? _grid;
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private bool _canCreate;
+    private bool _canEdit;
+    private bool _canDelete;
+    private bool _loading = true;
+    private List<Topping> _toppings = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.ToppingsView);
+        _canCreate = _authProvider.HasPermission(Permissions.ToppingsCreate);
+        _canEdit = _authProvider.HasPermission(Permissions.ToppingsEdit);
+        _canDelete = _authProvider.HasPermission(Permissions.ToppingsDelete);
+        if (!_hasPermission) return;
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            _loading = true;
+            _toppings = (await Api.Api.Toppings.GetAsync()) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load toppings: " + ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnCustomizeEditModel(GridCustomizeEditModelEventArgs e)
+    {
+        if (e.IsNew)
+        {
+            var newTopping = (Topping)e.EditModel;
+            newTopping.IsAvailable = true;
+            newTopping.Price = 0;
+        }
+    }
+
+    private async Task OnEditModelSaving(GridEditModelSavingEventArgs e)
+    {
+        var topping = (Topping)e.EditModel;
+        try
+        {
+            var request = new CreateToppingRequest
+            {
+                Name = topping.Name?.Trim(),
+                Price = topping.Price,
+                IsAvailable = topping.IsAvailable
+            };
+
+            if (e.IsNew)
+            {
+                await Api.Api.Toppings.PostAsync(request);
+                Notify.Success("Topping created successfully");
+            }
+            else
+            {
+                var dataItem = (Topping)e.DataItem;
+                await Api.Api.Toppings[dataItem.Id!.Value].PutAsync(request);
+                Notify.Success("Topping updated successfully");
+            }
+
+            _toppings = (await Api.Api.Toppings.GetAsync()) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to save topping: " + ex.Message);
+            e.Cancel = true;
+        }
+    }
+
+    private async Task OnDataItemDeleting(GridDataItemDeletingEventArgs e)
+    {
+        var topping = (Topping)e.DataItem;
+        try
+        {
+            await Api.Api.Toppings[topping.Id!.Value].DeleteAsync();
+            _toppings = (await Api.Api.Toppings.GetAsync()) ?? new();
+            Notify.Success("Topping deleted successfully");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to delete topping: " + ex.Message);
+            e.Cancel = true;
+        }
+    }
+}
