@@ -1,0 +1,114 @@
+@using DeliverySrvApp.ApiClient.Models
+@using DeliverySrvApp.BlazorClient.Utils
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+
+<DxPopup @bind-Visible="Visible"
+         HeaderText="@($"Order History - #{OrderId}")"
+         Width="620px"
+         Height="500px"
+         ShowCloseButton="true">
+    <BodyContentTemplate>
+        <div style="display: flex; flex-direction: column; height: 100%;">
+            <div style="flex: 1; overflow: auto;">
+                <DxGrid Data="_auditLogs"
+                        ShowGroupPanel="false"
+                        ColumnResizeMode="GridColumnResizeMode.NextColumn">
+                    <Columns>
+                        <DxGridDataColumn FieldName="Action" Caption="Action" Width="160px">
+                            <CellDisplayTemplate Context="cellContext">
+                                @{
+                                    var action = (string?)cellContext.Value ?? "";
+                                    var icon = GetIcon(action);
+                                }
+                                <span style="font-weight: 600;">
+                                    <i class="@($"dx-icon-{icon}")" style="margin-right: 6px;"></i>
+                                    @action
+                                </span>
+                            </CellDisplayTemplate>
+                        </DxGridDataColumn>
+                        <DxGridDataColumn FieldName="Details" Caption="Details" />
+                        <DxGridDataColumn FieldName="PerformedByUserId" Caption="Performed By" Width="140px" />
+                        <DxGridDataColumn FieldName="CreatedAt" Caption="Date" Width="170px"
+                                          SortIndex="0" SortOrder="GridColumnSortOrder.Descending">
+                            <CellDisplayTemplate Context="dateContext">
+                                @DateFormatUtils.FormatDateTime((DateTimeOffset?)dateContext.Value)
+                            </CellDisplayTemplate>
+                        </DxGridDataColumn>
+                    </Columns>
+                </DxGrid>
+                @if (_loading)
+                {
+                    <div style="text-align: center; padding: 20px; color: #999;">Loading...</div>
+                }
+                else if (_auditLogs.Count == 0)
+                {
+                    <div style="text-align: center; padding: 20px; color: #999;">No audit history found.</div>
+                }
+            </div>
+            <div style="text-align: right; padding-top: 10px;">
+                <DxButton Text="Close" RenderStyle="ButtonRenderStyle.Secondary" Click="Close" />
+            </div>
+        </div>
+    </BodyContentTemplate>
+</DxPopup>
+
+@code {
+    [Parameter] public int OrderId { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private List<OrderAuditLog> _auditLogs = new();
+    private bool _loading;
+    private bool _wasVisible;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && !_wasVisible)
+        {
+            await LoadHistory();
+        }
+        else if (!Visible && _wasVisible)
+        {
+            _auditLogs = new();
+        }
+        _wasVisible = Visible;
+    }
+
+    private async Task LoadHistory()
+    {
+        if (OrderId <= 0) return;
+        _loading = true;
+        try
+        {
+            var result = await Api.Api.Orders[OrderId].History.GetAsync();
+            _auditLogs = result ?? new();
+        }
+        catch
+        {
+            _auditLogs = new();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task Close()
+    {
+        Visible = false;
+        _auditLogs = new();
+        await VisibleChanged.InvokeAsync(false);
+    }
+
+    private static string GetIcon(string action) => action switch
+    {
+        "Created" => "add",
+        "Edited" => "edit",
+        "StatusChanged" => "refresh",
+        "Assigned" => "user",
+        "Unassigned" => "user",
+        "DiscountApplied" => "percent",
+        "Deleted" => "trash",
+        _ => "info"
+    };
+}
