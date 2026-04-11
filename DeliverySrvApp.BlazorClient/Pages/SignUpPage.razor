@@ -1,0 +1,168 @@
+@page "/blazor/signup"
+@layout MinimalLayout
+@inject IHttpClientFactory HttpClientFactory
+@inject NavigationManager Navigation
+
+<div class="signup-wrapper">
+    <div class="signup-card">
+        <h1 class="signup-title">DeliverySrvApp</h1>
+        <p class="signup-subtitle">Create a new account</p>
+
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="signup-error">@_error</div>
+        }
+
+        @if (!string.IsNullOrEmpty(_success))
+        {
+            <div class="signup-success">@_success</div>
+        }
+
+        <DxFormLayout CssClass="signup-form">
+            <DxFormLayoutItem Caption="First Name" ColSpanMd="12">
+                <DxTextBox @bind-Value="_firstName"
+                           NullText="First name"
+                           InputId="signup-firstname" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Last Name" ColSpanMd="12">
+                <DxTextBox @bind-Value="_lastName"
+                           NullText="Last name"
+                           InputId="signup-lastname" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Email" ColSpanMd="12">
+                <DxTextBox @bind-Value="_email"
+                           NullText="you@example.com"
+                           InputId="signup-email" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Password" ColSpanMd="12">
+                <DxTextBox @bind-Value="_password"
+                           NullText="Choose a password (min 6 characters)"
+                           Password="true"
+                           InputId="signup-password" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Confirm Password" ColSpanMd="12">
+                <DxTextBox @bind-Value="_confirmPassword"
+                           NullText="Confirm your password"
+                           Password="true"
+                           InputId="signup-confirm-password"
+                           KeyDown="HandleKeyDown" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem ColSpanMd="12">
+                <DxButton Text="@(_loading ? "Creating account..." : "Sign Up")"
+                          RenderStyle="ButtonRenderStyle.Primary"
+                          CssClass="signup-button"
+                          Enabled="!_loading"
+                          Click="HandleSubmit" />
+            </DxFormLayoutItem>
+        </DxFormLayout>
+
+        <p class="signup-footer">
+            Already have an account?
+            <a href="blazor/login">Sign in</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    private string _firstName = "";
+    private string _lastName = "";
+    private string _email = "";
+    private string _password = "";
+    private string _confirmPassword = "";
+    private string _error = "";
+    private string _success = "";
+    private bool _loading;
+
+    private async Task HandleSubmit()
+    {
+        _error = "";
+        _success = "";
+
+        if (string.IsNullOrWhiteSpace(_firstName) || string.IsNullOrWhiteSpace(_lastName)
+            || string.IsNullOrWhiteSpace(_email) || string.IsNullOrWhiteSpace(_password)
+            || string.IsNullOrWhiteSpace(_confirmPassword))
+        {
+            _error = "Please fill in all fields.";
+            return;
+        }
+
+        if (!IsValidEmail(_email))
+        {
+            _error = "Please enter a valid email address.";
+            return;
+        }
+
+        if (_password.Length < 6)
+        {
+            _error = "Password must be at least 6 characters.";
+            return;
+        }
+
+        if (_password != _confirmPassword)
+        {
+            _error = "Passwords do not match.";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            var client = HttpClientFactory.CreateClient("API");
+            var payload = new
+            {
+                email = _email,
+                password = _password,
+                firstName = _firstName,
+                lastName = _lastName
+            };
+            var response = await client.PostAsJsonAsync("api/auth/register", payload);
+
+            if (response.IsSuccessStatusCode)
+            {
+                _success = "Account created successfully! Redirecting to login...";
+                StateHasChanged();
+                await Task.Delay(1500);
+                Navigation.NavigateTo("blazor/login");
+            }
+            else
+            {
+                var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+                _error = body?.Message ?? "Registration failed. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message.Length > 0 ? ex.Message : "Registration failed. Please try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await HandleSubmit();
+        }
+    }
+
+    private static bool IsValidEmail(string email)
+    {
+        try
+        {
+            var addr = new System.Net.Mail.MailAddress(email);
+            return addr.Address == email;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private class ErrorResponse
+    {
+        public string? Message { get; set; }
+    }
+}
