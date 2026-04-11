@@ -1,0 +1,235 @@
+@page "/blazor/orders"
+@using DeliverySrvApp.BlazorClient.Utils
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject NotificationService Notify
+
+<AuthorizeView>
+    <Authorized>
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view orders.</div>
+        }
+        else
+        {
+            <div>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
+                    <h2 style="margin: 0;">Orders</h2>
+                    @if (_authProvider.HasPermission("Orders.Create"))
+                    {
+                        <DxButton Text="+ New Order"
+                                  RenderStyle="ButtonRenderStyle.Primary"
+                                  Click="@(() => Navigation.NavigateTo("blazor/orders/new"))" />
+                    }
+                </div>
+
+                <div style="display: flex; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; align-items: center;">
+                    <DxComboBox Data="@_statuses"
+                                TextFieldName="@nameof(ApiClient.Models.OrderStatus.Name)"
+                                ValueFieldName="@nameof(ApiClient.Models.OrderStatus.Id)"
+                                @bind-Value="_filterStatusId"
+                                NullText="Filter by status"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                                SizeMode="SizeMode.Medium"
+                                CssClass="filter-combo" />
+
+                    <DxComboBox Data="@_orderTypes"
+                                @bind-Value="_filterOrderType"
+                                NullText="Filter by type"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                                SizeMode="SizeMode.Medium"
+                                CssClass="filter-combo" />
+
+                    <DxDateEdit @bind-Date="_filterFrom"
+                                NullText="From date"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                                TimeSectionVisible="true"
+                                SizeMode="SizeMode.Medium"
+                                CssClass="filter-date" />
+
+                    <DxDateEdit @bind-Date="_filterTo"
+                                NullText="To date"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                                TimeSectionVisible="true"
+                                SizeMode="SizeMode.Medium"
+                                CssClass="filter-date" />
+
+                    @if (_filterStatusId.HasValue || _filterOrderType != null || _filterFrom.HasValue || _filterTo.HasValue)
+                    {
+                        <DxButton Text="Clear Filters"
+                                  RenderStyle="ButtonRenderStyle.Light"
+                                  Click="ClearFilters" />
+                    }
+                </div>
+
+                <div style="font-size: 13px; color: #666; margin-bottom: 8px;">
+                    @if (_orders.Count == 0)
+                    {
+                        <span>No orders match your filters</span>
+                    }
+                    else
+                    {
+                        <span>Showing @_orders.Count order@(_orders.Count != 1 ? "s" : "")</span>
+                    }
+                </div>
+
+                @if (_loading)
+                {
+                    <div style="padding: 40px; text-align: center; color: #888;">Loading...</div>
+                }
+                else
+                {
+                    <DxGrid @ref="_grid"
+                            Data="@_orders"
+                            KeyFieldName="Id"
+                            PageSize="20"
+                            ShowFilterRow="true"
+                            ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                            RowClick="OnRowClick"
+                            CssClass="orders-grid">
+                        <Columns>
+                            <DxGridDataColumn FieldName="Id" Caption="Order #" Width="80px" SortIndex="0" SortOrder="GridColumnSortOrder.Descending" />
+                            <DxGridDataColumn FieldName="CustomerName" Caption="Customer" />
+                            <DxGridDataColumn FieldName="OrderType" Caption="Type" Width="100px" />
+                            <DxGridDataColumn FieldName="CurrentStatus" Caption="Status" Width="140px">
+                                <CellDisplayTemplate Context="cellContext">
+                                    @{
+                                        var order = (ApiClient.Models.OrderSummaryResponse)cellContext.DataItem;
+                                        var color = order.CurrentStatusColor ?? "#888";
+                                    }
+                                    <span style="display: inline-block; padding: 2px 10px; border-radius: 12px; background-color: @color; color: #fff; font-size: 12px; font-weight: 600;">
+                                        @order.CurrentStatus
+                                    </span>
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="LineItemCount" Caption="Items" Width="70px" />
+                            <DxGridDataColumn FieldName="TotalAmount" Caption="Total" Width="100px" DisplayFormat="c" />
+                            <DxGridDataColumn FieldName="CreatedAt" Caption="Created" Width="180px">
+                                <CellDisplayTemplate Context="cellContext">
+                                    @{
+                                        var order = (ApiClient.Models.OrderSummaryResponse)cellContext.DataItem;
+                                    }
+                                    @DateFormatUtils.FormatDateTime(order.CreatedAt)
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="UpdatedAt" Caption="Updated" Width="180px">
+                                <CellDisplayTemplate Context="cellContext">
+                                    @{
+                                        var order = (ApiClient.Models.OrderSummaryResponse)cellContext.DataItem;
+                                    }
+                                    @DateFormatUtils.FormatDateTime(order.UpdatedAt)
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                        </Columns>
+                    </DxGrid>
+                }
+            </div>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <div style="padding: 40px; text-align: center; color: #888;">Please log in to view orders.</div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private IGrid? _grid;
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private bool _loading = true;
+    private List<ApiClient.Models.OrderSummaryResponse> _orders = new();
+    private List<ApiClient.Models.OrderStatus> _statuses = new();
+    private readonly List<string> _orderTypes = new() { "Delivery", "Pickup", "DineIn" };
+
+    private int? _filterStatusId;
+    private string? _filterOrderType;
+    private DateTime? _filterFrom;
+    private DateTime? _filterTo;
+
+    private int? _prevFilterStatusId;
+    private string? _prevFilterOrderType;
+    private DateTime? _prevFilterFrom;
+    private DateTime? _prevFilterTo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.OrdersView);
+
+        if (!_hasPermission) return;
+
+        await Task.WhenAll(LoadOrders(), LoadStatuses());
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) return;
+
+        if (_filterStatusId != _prevFilterStatusId
+            || _filterOrderType != _prevFilterOrderType
+            || _filterFrom != _prevFilterFrom
+            || _filterTo != _prevFilterTo)
+        {
+            _prevFilterStatusId = _filterStatusId;
+            _prevFilterOrderType = _filterOrderType;
+            _prevFilterFrom = _filterFrom;
+            _prevFilterTo = _filterTo;
+            await LoadOrders();
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadOrders()
+    {
+        try
+        {
+            _loading = true;
+            var result = await Api.Api.Orders.GetAsync(config =>
+            {
+                config.QueryParameters.Status = _filterStatusId;
+                config.QueryParameters.OrderType = _filterOrderType;
+                config.QueryParameters.From = _filterFrom.HasValue ? new DateTimeOffset(_filterFrom.Value) : null;
+                config.QueryParameters.To = _filterTo.HasValue ? new DateTimeOffset(_filterTo.Value) : null;
+            });
+            _orders = result ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load orders: " + ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadStatuses()
+    {
+        try
+        {
+            var result = await Api.Api.Orders.Statuses.GetAsync();
+            _statuses = result ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load statuses: " + ex.Message);
+        }
+    }
+
+    private async Task ClearFilters()
+    {
+        _filterStatusId = null;
+        _filterOrderType = null;
+        _filterFrom = null;
+        _filterTo = null;
+        await LoadOrders();
+    }
+
+    private void OnRowClick(GridRowClickEventArgs e)
+    {
+        if (_grid?.GetDataItem(e.VisibleIndex) is ApiClient.Models.OrderSummaryResponse order)
+        {
+            Navigation.NavigateTo($"blazor/orders/{order.Id}");
+        }
+    }
+}
