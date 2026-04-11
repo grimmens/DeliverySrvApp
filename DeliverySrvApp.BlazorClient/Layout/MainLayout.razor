@@ -1,16 +1,94 @@
-﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+@inherits LayoutComponentBase
+@inject CookieAuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+<div class="layout-wrapper">
+    @if (_sidebarOpen)
+    {
+        <div class="sidebar-overlay" @onclick="() => _sidebarOpen = false"></div>
+    }
+
+    <aside class="sidebar @(_sidebarOpen ? "sidebar-open" : "")">
+        <div class="sidebar-header">Delivery Service</div>
+
+        <nav class="sidebar-nav">
+            @foreach (var navGroup in _navSections)
+            {
+                if (!AuthState.HasAnyPermission(navGroup.RequiredPermissions))
+                    continue;
+
+                var visibleItems = navGroup.Items.Where(i => AuthState.HasPermission(i.Permission)).ToList();
+                if (visibleItems.Count == 0)
+                    continue;
+
+                <div class="nav-section-label">@navGroup.Label</div>
+                @foreach (var item in visibleItems)
+                {
+                    <NavLink class="nav-item" href="@item.Href" Match="NavLinkMatch.Prefix" @onclick="CloseSidebarOnMobile">
+                        <span>@item.Label</span>
+                    </NavLink>
+                }
+            }
+        </nav>
+
+        <div class="sidebar-user">
+            <AuthorizeView>
+                <Authorized>
+                    <div class="user-name">@context.User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value @context.User.FindFirst(System.Security.Claims.ClaimTypes.Surname)?.Value</div>
+                    <div class="user-role">@string.Join(", ", context.User.FindAll(System.Security.Claims.ClaimTypes.Role).Select(c => c.Value))</div>
+                    <DxButton Text="Logout" RenderStyle="ButtonRenderStyle.Secondary" SizeMode="SizeMode.Small" CssClass="logout-btn" Click="HandleLogout" />
+                </Authorized>
+            </AuthorizeView>
         </div>
+    </aside>
 
-        <article class="content px-4">
+    <div class="main-content">
+        <button class="hamburger-btn" @onclick="() => _sidebarOpen = !_sidebarOpen">☰</button>
+        <article class="content-area">
             @Body
         </article>
-    </main>
+    </div>
 </div>
+
+@code {
+    private bool _sidebarOpen;
+
+    private record NavItem(string Label, string Href, string Permission);
+    private record NavGroup(string Label, string[] RequiredPermissions, NavItem[] Items);
+
+    private static readonly NavGroup[] _navSections =
+    [
+        new("Orders",
+            [Permissions.OrdersView, Permissions.OrdersCreate, Permissions.OrdersUpdateStatus],
+            [
+                new("Order Manager", "blazor/orders/manager", Permissions.OrdersView),
+                new("All Orders", "blazor/orders", Permissions.OrdersView),
+                new("New Order", "blazor/orders/new", Permissions.OrdersCreate),
+            ]),
+        new("Menu Management",
+            [Permissions.MenuItemsView, Permissions.ToppingsView, Permissions.SidesView, Permissions.AllergensView],
+            [
+                new("Menu Items", "blazor/menu-items", Permissions.MenuItemsView),
+                new("Toppings", "blazor/toppings", Permissions.ToppingsView),
+                new("Sides", "blazor/sides", Permissions.SidesView),
+                new("Allergens", "blazor/allergens", Permissions.AllergensView),
+            ]),
+        new("Settings",
+            [Permissions.SettingsView, Permissions.UsersView],
+            [
+                new("Users", "blazor/users", Permissions.UsersView),
+                new("Roles & Permissions", "blazor/roles", Permissions.UsersManageRoles),
+            ]),
+    ];
+
+    private async Task HandleLogout()
+    {
+        await AuthState.LogoutAsync();
+        Navigation.NavigateTo("blazor/login");
+    }
+
+    private void CloseSidebarOnMobile()
+    {
+        _sidebarOpen = false;
+    }
+}
