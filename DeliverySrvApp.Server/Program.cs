@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Abstractions;
 using Microsoft.Identity.Web;
+using Microsoft.AspNetCore.Components.WebAssembly.Server;
 using Microsoft.Identity.Web.Resource;
 
 namespace DeliverySrvApp.Server
@@ -86,6 +87,7 @@ namespace DeliverySrvApp.Server
                 await DbSeeder.SeedAsync(scope.ServiceProvider);
             }
 
+            app.UseBlazorFrameworkFiles("/blazor");
             app.UseDefaultFiles();
             app.UseStaticFiles();
             app.MapStaticAssets();
@@ -104,6 +106,7 @@ namespace DeliverySrvApp.Server
 
             app.MapControllers();
 
+            app.MapFallbackToFile("/blazor/{*path:nonfile}", "blazor/index.html");
             app.MapFallbackToFile("/index.html");
 
             app.Run();
