@@ -1,0 +1,161 @@
+@page "/blazor/sides"
+@using DeliverySrvApp.BlazorClient.Auth
+@using DeliverySrvApp.BlazorClient.Services
+@using DeliverySrvApp.ApiClient.Models
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject NotificationService Notify
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view sides.</div>
+        }
+        else
+        {
+            <div>
+                <h2 style="margin-bottom: 15px;">Sides</h2>
+
+                @if (_loading)
+                {
+                    <div style="padding: 40px; text-align: center; color: #888;">Loading...</div>
+                }
+                else
+                {
+                    <DxGrid @ref="_grid"
+                            Data="@_sides"
+                            KeyFieldName="Id"
+                            PageSize="20"
+                            ShowSearchBox="true"
+                            EditMode="GridEditMode.EditRow"
+                            EditModelSaving="@OnEditModelSaving"
+                            DataItemDeleting="@OnDataItemDeleting"
+                            CustomizeEditModel="@OnCustomizeEditModel"
+                            ColumnResizeMode="GridColumnResizeMode.NextColumn">
+                        <Columns>
+                            <DxGridCommandColumn Width="160px"
+                                                 NewButtonVisible="@_canCreate"
+                                                 EditButtonVisible="@_canEdit"
+                                                 DeleteButtonVisible="@_canDelete" />
+                            <DxGridDataColumn FieldName="Name" Caption="Name">
+                                <FilterRowCellTemplate>@context.FilterRowValue</FilterRowCellTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="Description" Caption="Description" />
+                            <DxGridDataColumn FieldName="Price" Caption="Price" Width="120px" DisplayFormat="c" />
+                            <DxGridDataColumn FieldName="IsAvailable" Caption="Available" Width="110px" />
+                        </Columns>
+                    </DxGrid>
+                }
+            </div>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <div style="padding: 40px; text-align: center;">
+            <p>Please log in to access this page.</p>
+            <DxButton Text="Log In" RenderStyle="ButtonRenderStyle.Primary"
+                      Click="@(() => Navigation.NavigateTo("blazor/login"))" />
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private IGrid? _grid;
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private bool _canCreate;
+    private bool _canEdit;
+    private bool _canDelete;
+    private bool _loading = true;
+    private List<Side> _sides = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.SidesView);
+        _canCreate = _authProvider.HasPermission(Permissions.SidesCreate);
+        _canEdit = _authProvider.HasPermission(Permissions.SidesEdit);
+        _canDelete = _authProvider.HasPermission(Permissions.SidesDelete);
+        if (!_hasPermission) return;
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            _loading = true;
+            _sides = (await Api.Api.Sides.GetAsync()) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load sides: " + ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnCustomizeEditModel(GridCustomizeEditModelEventArgs e)
+    {
+        if (e.IsNew)
+        {
+            var newSide = (Side)e.EditModel;
+            newSide.IsAvailable = true;
+            newSide.Price = 0;
+        }
+    }
+
+    private async Task OnEditModelSaving(GridEditModelSavingEventArgs e)
+    {
+        var side = (Side)e.EditModel;
+        try
+        {
+            var request = new CreateSideRequest
+            {
+                Name = side.Name?.Trim(),
+                Description = side.Description?.Trim(),
+                Price = side.Price,
+                IsAvailable = side.IsAvailable
+            };
+
+            if (e.IsNew)
+            {
+                await Api.Api.Sides.PostAsync(request);
+                Notify.Success("Side created successfully");
+            }
+            else
+            {
+                var dataItem = (Side)e.DataItem;
+                await Api.Api.Sides[dataItem.Id!.Value].PutAsync(request);
+                Notify.Success("Side updated successfully");
+            }
+
+            _sides = (await Api.Api.Sides.GetAsync()) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to save side: " + ex.Message);
+            e.Cancel = true;
+        }
+    }
+
+    private async Task OnDataItemDeleting(GridDataItemDeletingEventArgs e)
+    {
+        var side = (Side)e.DataItem;
+        try
+        {
+            await Api.Api.Sides[side.Id!.Value].DeleteAsync();
+            _sides = (await Api.Api.Sides.GetAsync()) ?? new();
+            Notify.Success("Side deleted successfully");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to delete side: " + ex.Message);
+            e.Cancel = true;
+        }
+    }
+}
