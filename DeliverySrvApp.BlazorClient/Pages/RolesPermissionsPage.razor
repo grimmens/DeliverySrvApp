@@ -1,0 +1,152 @@
+@page "/blazor/roles"
+@using DeliverySrvApp.BlazorClient.Auth
+@inject AuthenticationStateProvider AuthStateProvider
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view this page.</div>
+        }
+        else
+        {
+            <div style="padding: 24px;">
+                <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 16px;">Roles &amp; Permissions</h2>
+
+                <div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #1e40af; margin-bottom: 20px;">
+                    This is a read-only view. Role permissions are defined in server-side code.
+                    To change permission assignments, update <strong>RolePermissions.cs</strong> and redeploy.
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse; font-size: 14px; background-color: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                    <thead>
+                        <tr>
+                            <th style="padding: 10px 14px; text-align: left; font-weight: 600; background-color: #f8fafc; border-bottom: 2px solid #e2e8f0; border-right: 1px solid #e2e8f0; min-width: 200px;">Permission</th>
+                            @foreach (var role in Roles)
+                            {
+                                <th style="padding: 10px 14px; text-align: center; font-weight: 600; background-color: #f8fafc; border-bottom: 2px solid #e2e8f0; border-right: 1px solid #e2e8f0;">@role</th>
+                            }
+                        </tr>
+                    </thead>
+                    @foreach (var group in PermissionGroups)
+                    {
+                        <tbody>
+                            <tr style="cursor: pointer; user-select: none;" @onclick="() => ToggleCategory(group.Category)">
+                                <td colspan="@(Roles.Length + 1)"
+                                    style="padding: 10px 14px; font-weight: 700; background-color: #f1f5f9; border-bottom: 1px solid #e2e8f0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.03em; color: #475569;">
+                                    <span style="display: inline-block; margin-right: 8px; font-size: 12px; transition: transform 0.15s; transform: @(IsCollapsed(group.Category) ? "rotate(-90deg)" : "rotate(0deg)");">&#x25BC;</span>
+                                    @group.Category
+                                </td>
+                            </tr>
+                            @if (!IsCollapsed(group.Category))
+                            {
+                                @foreach (var perm in group.Permissions)
+                                {
+                                    <tr>
+                                        <td style="padding: 8px 14px 8px 28px; text-align: left; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; color: #334155;">@GetPermissionLabel(perm)</td>
+                                        @foreach (var role in Roles)
+                                        {
+                                            <td style="padding: 8px 14px; text-align: center; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9;">
+                                                @if (RoleHasPermission(role, perm))
+                                                {
+                                                    <span style="color: #16a34a; font-weight: 700; font-size: 16px;">&#x2713;</span>
+                                                }
+                                                else
+                                                {
+                                                    <span style="color: #dc2626; font-size: 14px; opacity: 0.3;">&#x2715;</span>
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    }
+                </table>
+            </div>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private readonly HashSet<string> _collapsedCategories = new();
+
+    private static readonly string[] Roles = { "GeneralManager", "Manager", "Cashier", "Driver" };
+
+    private static readonly PermissionGroup[] PermissionGroups =
+    {
+        new("Menu Items", "MenuItems.View", "MenuItems.Create", "MenuItems.Edit", "MenuItems.Delete"),
+        new("Toppings", "Toppings.View", "Toppings.Create", "Toppings.Edit", "Toppings.Delete"),
+        new("Sides", "Sides.View", "Sides.Create", "Sides.Edit", "Sides.Delete"),
+        new("Allergens", "Allergens.View", "Allergens.Create", "Allergens.Edit", "Allergens.Delete"),
+        new("Orders", "Orders.View", "Orders.Create", "Orders.Edit", "Orders.Delete", "Orders.Assign", "Orders.UpdateStatus", "Orders.ApplyDiscount"),
+        new("Users", "Users.View", "Users.Create", "Users.Edit", "Users.Delete", "Users.ManageRoles"),
+        new("Settings", "Settings.View", "Settings.Edit"),
+    };
+
+    private static readonly Dictionary<string, HashSet<string>> RolePermissions = new()
+    {
+        ["GeneralManager"] = new HashSet<string>
+        {
+            "MenuItems.View", "MenuItems.Create", "MenuItems.Edit", "MenuItems.Delete",
+            "Toppings.View", "Toppings.Create", "Toppings.Edit", "Toppings.Delete",
+            "Sides.View", "Sides.Create", "Sides.Edit", "Sides.Delete",
+            "Allergens.View", "Allergens.Create", "Allergens.Edit", "Allergens.Delete",
+            "Orders.View", "Orders.Create", "Orders.Edit", "Orders.Delete",
+            "Orders.Assign", "Orders.UpdateStatus", "Orders.ApplyDiscount",
+            "Users.View", "Users.Create", "Users.Edit", "Users.Delete", "Users.ManageRoles",
+            "Settings.View", "Settings.Edit",
+        },
+        ["Manager"] = new HashSet<string>
+        {
+            "MenuItems.View", "MenuItems.Create", "MenuItems.Edit", "MenuItems.Delete",
+            "Toppings.View", "Toppings.Create", "Toppings.Edit", "Toppings.Delete",
+            "Sides.View", "Sides.Create", "Sides.Edit", "Sides.Delete",
+            "Allergens.View", "Allergens.Create", "Allergens.Edit", "Allergens.Delete",
+            "Orders.View", "Orders.Create", "Orders.Edit", "Orders.Delete",
+            "Orders.Assign", "Orders.UpdateStatus", "Orders.ApplyDiscount",
+            "Users.View", "Users.Create", "Users.Edit",
+            "Settings.View",
+        },
+        ["Cashier"] = new HashSet<string>
+        {
+            "Orders.View", "Orders.Create", "Orders.Edit", "Orders.UpdateStatus",
+            "MenuItems.View",
+            "Toppings.View",
+            "Sides.View",
+            "Allergens.View",
+        },
+        ["Driver"] = new HashSet<string>
+        {
+            "Orders.View",
+            "Orders.UpdateStatus",
+        },
+    };
+
+    protected override void OnInitialized()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.UsersManageRoles);
+    }
+
+    private bool IsCollapsed(string category) => _collapsedCategories.Contains(category);
+
+    private void ToggleCategory(string category)
+    {
+        if (!_collapsedCategories.Remove(category))
+            _collapsedCategories.Add(category);
+    }
+
+    private static string GetPermissionLabel(string permission)
+    {
+        var dotIndex = permission.IndexOf('.');
+        return dotIndex >= 0 ? permission[(dotIndex + 1)..] : permission;
+    }
+
+    private static bool RoleHasPermission(string role, string permission)
+        => RolePermissions.TryGetValue(role, out var perms) && perms.Contains(permission);
+
+    private record PermissionGroup(string Category, params string[] Permissions);
+}
