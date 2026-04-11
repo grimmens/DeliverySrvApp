@@ -14,7 +14,11 @@
         <NotFound>
             <PageTitle>Not found</PageTitle>
             <LayoutView Layout="@typeof(MainLayout)">
-                <p role="alert">Sorry, there's nothing at this address.</p>
+                <div class="text-center mt-5">
+                    <h3>Page not found</h3>
+                    <p role="alert">Sorry, there's nothing at this address.</p>
+                    <a href="/blazor/orders/manager">Go back to home</a>
+                </div>
             </LayoutView>
         </NotFound>
     </Router>
