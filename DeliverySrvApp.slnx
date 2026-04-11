@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="DeliverySrvApp.ApiClient/DeliverySrvApp.ApiClient.csproj" />
+  <Project Path="DeliverySrvApp.BlazorClient/DeliverySrvApp.BlazorClient.csproj" />
   <Project Path="deliverysrvapp.client/deliverysrvapp.client.esproj">
     <Build />
     <Deploy />
