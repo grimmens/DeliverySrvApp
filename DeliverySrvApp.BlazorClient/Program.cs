@@ -6,6 +6,7 @@ using Microsoft.Kiota.Http.HttpClientLibrary;
 using DeliverySrvApp.ApiClient;
 using DeliverySrvApp.BlazorClient;
 using DeliverySrvApp.BlazorClient.Auth;
+using DeliverySrvApp.BlazorClient.Services;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -40,6 +41,9 @@ builder.Services.AddScoped<DeliveryApiClient>(sp =>
 // Auth
 builder.Services.AddScoped<AuthenticationStateProvider, CookieAuthenticationStateProvider>();
 builder.Services.AddAuthorizationCore();
+
+// Notifications
+builder.Services.AddScoped<NotificationService>();
 
 // DevExpress
 builder.Services.AddDevExpressBlazor();
