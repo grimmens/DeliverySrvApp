@@ -2,7 +2,7 @@
 @using DeliverySrvApp.BlazorClient.Utils
 @using DeliverySrvApp.BlazorClient.Auth
 @using DeliverySrvApp.BlazorClient.Services
-@implements IDisposable
+@implements IAsyncDisposable
 @inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
 @inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager Navigation
@@ -644,7 +644,7 @@
 
         // Register keyboard shortcuts via JS interop
         _dotNetRef = DotNetObjectReference.Create(this);
-        await JS.InvokeVoidAsync("orderManagerKeyboard.register", _dotNetRef);
+        await JS.InvokeVoidAsync("keyboardShortcuts.init", _dotNetRef);
     }
 
     private async Task LoadOrders()
@@ -1012,60 +1012,66 @@
 
     // Keyboard shortcut callbacks from JS
     [JSInvokable]
-    public async Task OnKeyboardShortcut(string key)
+    public void OnKeyN()
     {
-        switch (key)
+        if (_authProvider.HasPermission(Permissions.OrdersCreate))
+            Navigation.NavigateTo("blazor/orders/new");
+    }
+
+    [JSInvokable]
+    public async Task OnKeyR()
+    {
+        await LoadOrders();
+        if (_selectedOrder != null) await LoadOrderDetail(_selectedOrder.Id ?? 0);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnKeyDelete()
+    {
+        if (_authProvider.HasPermission(Permissions.OrdersDelete) && _selectedOrder != null)
         {
-            case "n":
-                if (_authProvider.HasPermission(Permissions.OrdersCreate))
-                    Navigation.NavigateTo("blazor/orders/new");
-                break;
-            case "r":
-                await LoadOrders();
-                if (_selectedOrder != null) await LoadOrderDetail(_selectedOrder.Id ?? 0);
-                StateHasChanged();
-                break;
-            case "Delete":
-                if (_authProvider.HasPermission(Permissions.OrdersDelete) && _selectedOrder != null)
-                {
-                    _deletePopupVisible = true;
-                    StateHasChanged();
-                }
-                break;
-            case "Escape":
-                var anyClosed = false;
-                if (_editPopupVisible) { _editPopupVisible = false; anyClosed = true; }
-                if (_deletePopupVisible) { _deletePopupVisible = false; anyClosed = true; }
-                if (_statusPopupVisible) { _statusPopupVisible = false; anyClosed = true; }
-                if (_markFilledPopupVisible) { _markFilledPopupVisible = false; anyClosed = true; }
-                if (_assignPopupVisible) { _assignPopupVisible = false; anyClosed = true; }
-                if (_discountPopupVisible) { _discountPopupVisible = false; anyClosed = true; }
-                if (_invoicePopupVisible) { _invoicePopupVisible = false; anyClosed = true; }
-                if (_historyPopupVisible) { _historyPopupVisible = false; anyClosed = true; }
-                if (_shortcutsVisible) { _shortcutsVisible = false; anyClosed = true; }
-                if (!anyClosed && _selectedOrder != null)
-                {
-                    _selectedOrder = null;
-                    _selectedOrderDetail = null;
-                    _transitions = new();
-                    _canMarkFilled = false;
-                    _lineItems = new();
-                    _activeAssignments = new();
-                    _statusHistory = new();
-                }
-                StateHasChanged();
-                break;
+            _deletePopupVisible = true;
+            StateHasChanged();
         }
+    }
+
+    [JSInvokable]
+    public void OnKeyEscape()
+    {
+        var anyClosed = false;
+        if (_editPopupVisible) { _editPopupVisible = false; anyClosed = true; }
+        if (_deletePopupVisible) { _deletePopupVisible = false; anyClosed = true; }
+        if (_statusPopupVisible) { _statusPopupVisible = false; anyClosed = true; }
+        if (_markFilledPopupVisible) { _markFilledPopupVisible = false; anyClosed = true; }
+        if (_assignPopupVisible) { _assignPopupVisible = false; anyClosed = true; }
+        if (_discountPopupVisible) { _discountPopupVisible = false; anyClosed = true; }
+        if (_invoicePopupVisible) { _invoicePopupVisible = false; anyClosed = true; }
+        if (_historyPopupVisible) { _historyPopupVisible = false; anyClosed = true; }
+        if (_shortcutsVisible) { _shortcutsVisible = false; anyClosed = true; }
+        if (!anyClosed && _selectedOrder != null)
+        {
+            _selectedOrder = null;
+            _selectedOrderDetail = null;
+            _transitions = new();
+            _canMarkFilled = false;
+            _lineItems = new();
+            _activeAssignments = new();
+            _statusHistory = new();
+        }
+        StateHasChanged();
     }
 
     private static string FormatCurrency(double? value) => $"${(value ?? 0):F2}";
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _refreshTimer?.Dispose();
-        _dotNetRef?.Dispose();
-        // Unregister keyboard handler - fire-and-forget since Dispose is synchronous
-        _ = JS.InvokeVoidAsync("orderManagerKeyboard.unregister");
+        if (_dotNetRef != null)
+        {
+            await JS.InvokeVoidAsync("keyboardShortcuts.dispose");
+            _dotNetRef.Dispose();
+        }
     }
 
     public class LineItemRow
