@@ -1,0 +1,150 @@
+.invoice-preview {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: auto;
+}
+
+.invoice-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 0 12px;
+}
+
+.invoice-content {
+    background: #fff;
+    padding: 32px;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+}
+
+.invoice-header h1 {
+    font-size: 24px;
+    font-weight: bold;
+    margin: 0 0 4px;
+    color: #1e293b;
+}
+
+.invoice-header .company-details {
+    font-size: 12px;
+    color: #64748b;
+    margin: 2px 0;
+}
+
+.header-divider {
+    border: none;
+    border-top: 2px solid #1e293b;
+    margin: 12px 0 16px;
+}
+
+.invoice-details-section {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.invoice-meta h2 {
+    font-size: 16px;
+    font-weight: bold;
+    margin: 0 0 8px;
+}
+
+.meta-table td {
+    padding: 2px 12px 2px 0;
+    font-size: 13px;
+}
+
+.meta-table .meta-label {
+    font-weight: bold;
+}
+
+.bill-to h3 {
+    font-size: 16px;
+    font-weight: bold;
+    margin: 0 0 6px;
+}
+
+.bill-to p {
+    font-size: 13px;
+    margin: 2px 0;
+}
+
+.line-items-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 24px;
+    font-size: 13px;
+}
+
+.line-items-table thead tr {
+    background-color: #1e293b;
+    color: #fff;
+}
+
+.line-items-table th,
+.line-items-table td {
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+}
+
+.line-items-table tbody tr:nth-child(even) {
+    background-color: #f5f7fa;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.text-right {
+    text-align: right;
+}
+
+.totals-section {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 24px;
+}
+
+.totals-table {
+    font-size: 13px;
+    min-width: 250px;
+}
+
+.totals-table td {
+    padding: 3px 0;
+}
+
+.totals-table td:first-child {
+    padding-right: 24px;
+}
+
+.totals-table .grand-total td {
+    font-weight: bold;
+    font-size: 16px;
+    padding-top: 8px;
+    border-top: 2px solid #1e293b;
+}
+
+.invoice-footer {
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+    margin-top: 32px;
+}
+
+@media print {
+    ::deep .dxbl-popup-modal-back,
+    ::deep .dxbl-popup-root {
+        position: static !important;
+    }
+
+    .invoice-actions {
+        display: none;
+    }
+
+    .invoice-content {
+        border: none;
+        padding: 0;
+    }
+}

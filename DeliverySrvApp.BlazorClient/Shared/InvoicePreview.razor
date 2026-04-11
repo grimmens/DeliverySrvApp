@@ -1,0 +1,136 @@
+@using DeliverySrvApp.ApiClient.Models
+@inject IJSRuntime JS
+
+<DxPopup @bind-Visible="@Visible"
+         HeaderText="@($"Invoice Preview - Order #{Order?.Id}")"
+         Width="850px"
+         Height="90vh"
+         ShowCloseButton="true"
+         CloseOnOutsideClick="true">
+    <BodyContentTemplate>
+        @if (Order != null)
+        {
+            <div class="invoice-preview">
+                <div class="invoice-actions">
+                    <DxButton Text="Print" IconCssClass="bi bi-printer" Click="@PrintInvoice" />
+                </div>
+
+                <div class="invoice-content" id="invoice-print-area">
+                    @* Company Header *@
+                    <div class="invoice-header">
+                        <h1>Delivery Service</h1>
+                        <p class="company-details">123 Main Street, Suite 100</p>
+                        <p class="company-details">Phone: (555) 123-4567 | Email: info@deliveryservice.com</p>
+                    </div>
+
+                    <hr class="header-divider" />
+
+                    @* Invoice Details *@
+                    <div class="invoice-details-section">
+                        <div class="invoice-meta">
+                            <h2>INVOICE</h2>
+                            <table class="meta-table">
+                                <tr><td class="meta-label">Invoice #:</td><td>@Order.Id</td></tr>
+                                <tr><td class="meta-label">Date:</td><td>@FormatDate(Order.CreatedAt)</td></tr>
+                                <tr><td class="meta-label">Order Type:</td><td>@(Order.OrderType ?? "")</td></tr>
+                                <tr><td class="meta-label">Status:</td><td>@(Order.CurrentStatus?.Name ?? "")</td></tr>
+                            </table>
+                        </div>
+
+                        @* Customer Section *@
+                        <div class="bill-to">
+                            <h3>Bill To</h3>
+                            @if (!string.IsNullOrEmpty(Order.CustomerName))
+                            {
+                                <p>@Order.CustomerName</p>
+                            }
+                            @if (!string.IsNullOrEmpty(Order.CustomerPhone))
+                            {
+                                <p>Phone: @Order.CustomerPhone</p>
+                            }
+                            @if (!string.IsNullOrEmpty(Order.CustomerAddress))
+                            {
+                                <p>Address: @Order.CustomerAddress</p>
+                            }
+                        </div>
+                    </div>
+
+                    @* Line Items Table *@
+                    <table class="line-items-table">
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Variation</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-right">Unit Price</th>
+                                <th>Sides</th>
+                                <th>Toppings</th>
+                                <th class="text-right">Discounts</th>
+                                <th class="text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Order.LineItems != null)
+                            {
+                                @foreach (var li in Order.LineItems)
+                                {
+                                    var sides = li.Sides != null
+                                        ? string.Join(", ", li.Sides.Select(s => s.Side?.Name ?? s.SideId?.ToString() ?? ""))
+                                        : "";
+                                    var toppings = li.Toppings != null
+                                        ? string.Join(", ", li.Toppings.Select(t => t.Topping?.Name ?? t.ToppingId?.ToString() ?? ""))
+                                        : "";
+                                    var discountSum = li.Discounts?.Sum(d => d.DiscountValue ?? 0) ?? 0;
+
+                                    <tr>
+                                        <td>@(li.MenuItem?.Name ?? li.MenuItemId?.ToString() ?? "")</td>
+                                        <td>@(li.Variation?.Name ?? "")</td>
+                                        <td class="text-center">@li.Quantity</td>
+                                        <td class="text-right">@FormatCurrency(li.UnitPrice)</td>
+                                        <td>@(string.IsNullOrEmpty(sides) ? "-" : sides)</td>
+                                        <td>@(string.IsNullOrEmpty(toppings) ? "-" : toppings)</td>
+                                        <td class="text-right">@(discountSum > 0 ? FormatCurrency(discountSum) : "-")</td>
+                                        <td class="text-right">@FormatCurrency(li.LineTotal)</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+
+                    @* Totals *@
+                    <div class="totals-section">
+                        <table class="totals-table">
+                            <tr><td>SubTotal:</td><td class="text-right">@FormatCurrency(Order.SubTotal)</td></tr>
+                            <tr><td>Discount:</td><td class="text-right">@FormatCurrency(Order.DiscountTotal)</td></tr>
+                            <tr><td>Tax:</td><td class="text-right">@FormatCurrency(Order.TaxAmount)</td></tr>
+                            <tr><td>Delivery Fee:</td><td class="text-right">@FormatCurrency(Order.DeliveryFee)</td></tr>
+                            <tr class="grand-total"><td>Total:</td><td class="text-right">@FormatCurrency(Order.TotalAmount)</td></tr>
+                        </table>
+                    </div>
+
+                    @* Footer *@
+                    <div class="invoice-footer">
+                        <p><em>Thank you for your order!</em></p>
+                    </div>
+                </div>
+            </div>
+        }
+    </BodyContentTemplate>
+</DxPopup>
+
+@code {
+    [Parameter] public Order? Order { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private static string FormatCurrency(double? value)
+        => $"${(value ?? 0):F2}";
+
+    private static string FormatDate(DateTimeOffset? date)
+        => date?.ToString("MMMM d, yyyy") ?? "";
+
+    private async Task PrintInvoice()
+    {
+        await JS.InvokeVoidAsync("invoiceInterop.print");
+    }
+}
