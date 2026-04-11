@@ -1,0 +1,93 @@
+@page "/blazor/login"
+@layout MinimalLayout
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<div class="login-wrapper">
+    <div class="login-card">
+        <h1 class="login-title">DeliverySrvApp</h1>
+        <p class="login-subtitle">Sign in to your account</p>
+
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="login-error">@_error</div>
+        }
+
+        <DxFormLayout CssClass="login-form">
+            <DxFormLayoutItem Caption="Email" ColSpanMd="12">
+                <DxTextBox @bind-Value="_email"
+                           NullText="admin@example.com"
+                           InputId="login-email" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Password" ColSpanMd="12">
+                <DxTextBox @bind-Value="_password"
+                           NullText="Enter your password"
+                           Password="true"
+                           InputId="login-password"
+                           KeyDown="HandleKeyDown" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem ColSpanMd="12">
+                <DxButton Text="@(_loading ? "Signing in..." : "Sign In")"
+                          RenderStyle="ButtonRenderStyle.Primary"
+                          CssClass="login-button"
+                          Enabled="!_loading"
+                          Click="HandleSubmit" />
+            </DxFormLayoutItem>
+        </DxFormLayout>
+
+        <p class="login-footer">
+            Don't have an account?
+            <a href="blazor/signup">Sign up</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    private string _email = "";
+    private string _password = "";
+    private string _error = "";
+    private bool _loading;
+
+    private CookieAuthenticationStateProvider AuthProvider
+        => (CookieAuthenticationStateProvider)AuthStateProvider;
+
+    private async Task HandleSubmit()
+    {
+        _error = "";
+        if (string.IsNullOrWhiteSpace(_email) || string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "Please enter both email and password.";
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            var success = await AuthProvider.LoginAsync(_email, _password);
+            if (success)
+            {
+                Navigation.NavigateTo("blazor/orders/manager");
+            }
+            else
+            {
+                _error = "Login failed. Please check your credentials and try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message.Length > 0 ? ex.Message : "Login failed. Please try again.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await HandleSubmit();
+        }
+    }
+}

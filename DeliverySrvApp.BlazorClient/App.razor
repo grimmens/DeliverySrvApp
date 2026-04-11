@@ -3,8 +3,11 @@
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
                 <NotAuthorized>
-                    <p>You are not authorized to view this page. Please <a href="blazor/login">log in</a>.</p>
+                    @{ Navigation.NavigateTo("blazor/login"); }
                 </NotAuthorized>
+                <Authorizing>
+                    <p>Loading...</p>
+                </Authorizing>
             </AuthorizeRouteView>
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />
         </Found>
@@ -16,3 +19,14 @@
         </NotFound>
     </Router>
 </CascadingAuthenticationState>
+
+@code {
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthStateProvider { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        await authProvider.FetchCurrentUserAsync();
+    }
+}
