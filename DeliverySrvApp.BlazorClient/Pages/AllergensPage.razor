@@ -11,7 +11,7 @@
     <Authorized Context="auth">
         @if (!_hasPermission)
         {
-            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view allergens.</div>
+            <AccessDenied />
         }
         else
         {

@@ -1,0 +1,22 @@
+@inject CookieAuthenticationStateProvider AuthState
+
+@if (_hasPermission)
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] public string Permission { get; set; } = "";
+    [Parameter] public string[]? AnyPermission { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool _hasPermission;
+
+    protected override void OnParametersSet()
+    {
+        if (AnyPermission != null)
+            _hasPermission = AuthState.HasAnyPermission(AnyPermission);
+        else
+            _hasPermission = AuthState.HasPermission(Permission);
+    }
+}
