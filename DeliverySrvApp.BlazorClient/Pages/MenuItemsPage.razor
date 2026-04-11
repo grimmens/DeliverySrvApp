@@ -1,0 +1,645 @@
+@page "/blazor/menu-items"
+@using DeliverySrvApp.BlazorClient.Auth
+@using DeliverySrvApp.BlazorClient.Services
+@using DeliverySrvApp.ApiClient.Models
+@inject DeliverySrvApp.ApiClient.DeliveryApiClient Api
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject NotificationService Notify
+
+<AuthorizeView>
+    <Authorized Context="auth">
+        @if (!_hasPermission)
+        {
+            <div style="padding: 40px; text-align: center; color: #888;">You do not have permission to view menu items.</div>
+        }
+        else
+        {
+            <div>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
+                    <h2 style="margin: 0;">Menu Items</h2>
+                    @if (_authProvider.HasPermission(Permissions.MenuItemsCreate))
+                    {
+                        <DxButton Text="+ Add Menu Item"
+                                  RenderStyle="ButtonRenderStyle.Primary"
+                                  Click="@OpenCreate" />
+                    }
+                </div>
+
+                @if (_loading)
+                {
+                    <div style="padding: 40px; text-align: center; color: #888;">Loading...</div>
+                }
+                else
+                {
+                    <DxGrid @ref="_grid"
+                            Data="@_items"
+                            KeyFieldName="Id"
+                            PageSize="20"
+                            ShowSearchBox="true"
+                            DetailRowDisplayMode="GridDetailRowDisplayMode.Auto"
+                            DetailExpandButtonDisplayMode="GridDetailExpandButtonDisplayMode.Auto"
+                            ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                            CssClass="menu-items-grid">
+                        <Columns>
+                            <DxGridDataColumn FieldName="Name" Caption="Name" />
+                            <DxGridDataColumn FieldName="Description" Caption="Description" />
+                            <DxGridDataColumn FieldName="Category" Caption="Category" Width="120px" />
+                            <DxGridDataColumn FieldName="IsAvailable" Caption="Available" Width="100px" />
+                            <DxGridDataColumn FieldName="BasePrice" Caption="Base Price" Width="110px" DisplayFormat="c" />
+                            <DxGridDataColumn FieldName="Variations" Caption="Variations" Width="100px" AllowSort="false">
+                                <CellDisplayTemplate Context="cellContext">
+                                    @{
+                                        var item = (MenuItem)cellContext.DataItem;
+                                    }
+                                    @(item.Variations?.Count ?? 0)
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="MenuItemToppings" Caption="Toppings" Width="90px" AllowSort="false">
+                                <CellDisplayTemplate Context="cellContext">
+                                    @{
+                                        var item = (MenuItem)cellContext.DataItem;
+                                    }
+                                    @(item.MenuItemToppings?.Count ?? 0)
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="MenuItemSides" Caption="Sides" Width="80px" AllowSort="false">
+                                <CellDisplayTemplate Context="cellContext">
+                                    @{
+                                        var item = (MenuItem)cellContext.DataItem;
+                                    }
+                                    @(item.MenuItemSides?.Count ?? 0)
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="MenuItemAllergens" Caption="Allergens" Width="90px" AllowSort="false">
+                                <CellDisplayTemplate Context="cellContext">
+                                    @{
+                                        var item = (MenuItem)cellContext.DataItem;
+                                    }
+                                    @(item.MenuItemAllergens?.Count ?? 0)
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="Id" Caption="" Width="130px" AllowSort="false" TextAlignment="GridTextAlignment.Center">
+                                <CellDisplayTemplate Context="cellContext">
+                                    @{
+                                        var item = (MenuItem)cellContext.DataItem;
+                                    }
+                                    <div style="display: flex; gap: 6px; justify-content: center;">
+                                        @if (_authProvider.HasPermission(Permissions.MenuItemsEdit))
+                                        {
+                                            <DxButton Text="Edit"
+                                                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                      RenderStyle="ButtonRenderStyle.Info"
+                                                      Click="@(() => OpenEdit(item))" />
+                                        }
+                                        @if (_authProvider.HasPermission(Permissions.MenuItemsDelete))
+                                        {
+                                            <DxButton Text="Delete"
+                                                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                      RenderStyle="ButtonRenderStyle.Danger"
+                                                      Click="@(() => ConfirmDelete(item))" />
+                                        }
+                                    </div>
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                        </Columns>
+                        <DetailRowTemplate Context="detailContext">
+                            @{
+                                var item = (MenuItem)detailContext.DataItem;
+                                var variations = item.Variations ?? new();
+                                var toppingIds = (item.MenuItemToppings ?? new()).Select(mt => mt.ToppingId).ToHashSet();
+                                var sideIds = (item.MenuItemSides ?? new()).Select(ms => ms.SideId).ToHashSet();
+                                var allergenIds = (item.MenuItemAllergens ?? new()).Select(ma => ma.AllergenId).ToHashSet();
+                                var itemToppings = _allToppings.Where(t => toppingIds.Contains(t.Id)).ToList();
+                                var itemSides = _allSides.Where(s => sideIds.Contains(s.Id)).ToList();
+                                var itemAllergens = _allAllergens.Where(a => allergenIds.Contains(a.Id)).ToList();
+                            }
+                            <div style="padding: 10px 20px;">
+                                <h4 style="margin-top: 0;">Variations</h4>
+                                @if (variations.Count == 0)
+                                {
+                                    <p style="color: #999;">No variations</p>
+                                }
+                                else
+                                {
+                                    <table class="detail-table">
+                                        <thead>
+                                            <tr><th>Name</th><th>Price +/-</th><th>Available</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var v in variations)
+                                            {
+                                                <tr>
+                                                    <td>@v.Name</td>
+                                                    <td>@((v.PriceAdjustment ?? 0).ToString("C"))</td>
+                                                    <td>@(v.IsAvailable == true ? "Yes" : "No")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+
+                                <h4>Toppings</h4>
+                                @if (itemToppings.Count == 0)
+                                {
+                                    <p style="color: #999;">No toppings assigned</p>
+                                }
+                                else
+                                {
+                                    <table class="detail-table">
+                                        <thead>
+                                            <tr><th>Name</th><th>Price</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var t in itemToppings)
+                                            {
+                                                <tr>
+                                                    <td>@t.Name</td>
+                                                    <td>@((t.Price ?? 0).ToString("C"))</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+
+                                <h4>Sides</h4>
+                                @if (itemSides.Count == 0)
+                                {
+                                    <p style="color: #999;">No sides assigned</p>
+                                }
+                                else
+                                {
+                                    <table class="detail-table">
+                                        <thead>
+                                            <tr><th>Name</th><th>Price</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var s in itemSides)
+                                            {
+                                                <tr>
+                                                    <td>@s.Name</td>
+                                                    <td>@((s.Price ?? 0).ToString("C"))</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+
+                                <h4>Allergens</h4>
+                                @if (itemAllergens.Count == 0)
+                                {
+                                    <p style="color: #999;">No allergens assigned</p>
+                                }
+                                else
+                                {
+                                    <table class="detail-table">
+                                        <thead>
+                                            <tr><th>Name</th><th>Icon</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var a in itemAllergens)
+                                            {
+                                                <tr>
+                                                    <td>@a.Name</td>
+                                                    <td>@a.Icon</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+                            </div>
+                        </DetailRowTemplate>
+                    </DxGrid>
+                }
+            </div>
+
+            @* Create/Edit Popup *@
+            <DxPopup @bind-Visible="_popupVisible"
+                     HeaderText="@(_editingItem != null ? "Edit Menu Item" : "New Menu Item")"
+                     Width="750px"
+                     CloseOnOutsideClick="false"
+                     ShowCloseButton="true">
+                <BodyContentTemplate Context="popupCtx">
+                    <div style="padding: 10px; max-height: 75vh; overflow-y: auto;">
+                        <DxFormLayout>
+                            <DxFormLayoutGroup ColCount="2">
+                                <DxFormLayoutItem Caption="Name *" ColSpanMd="1">
+                                    <DxTextBox @bind-Text="_formName"
+                                               NullText="Menu item name"
+                                               CssClass="@(_submitted && string.IsNullOrWhiteSpace(_formName) ? "invalid-field" : "")" />
+                                    @if (_submitted && string.IsNullOrWhiteSpace(_formName))
+                                    {
+                                        <div class="field-error">Name is required</div>
+                                    }
+                                </DxFormLayoutItem>
+                                <DxFormLayoutItem Caption="Category" ColSpanMd="1">
+                                    <DxComboBox Data="@_categories"
+                                                @bind-Value="_formCategory"
+                                                NullText="Select category"
+                                                AllowUserInput="true"
+                                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                                </DxFormLayoutItem>
+                            </DxFormLayoutGroup>
+                            <DxFormLayoutItem Caption="Description">
+                                <DxMemo @bind-Text="_formDescription" NullText="Description" Rows="3" />
+                            </DxFormLayoutItem>
+                            <DxFormLayoutGroup ColCount="2">
+                                <DxFormLayoutItem Caption="Base Price *" ColSpanMd="1">
+                                    <DxSpinEdit @bind-Value="_formBasePrice" MinValue="0.0" Increment="0.5" />
+                                    @if (_submitted && _formBasePrice < 0)
+                                    {
+                                        <div class="field-error">Price must be non-negative</div>
+                                    }
+                                </DxFormLayoutItem>
+                                <DxFormLayoutItem Caption="Available" ColSpanMd="1">
+                                    <DxCheckBox @bind-Checked="_formIsAvailable" />
+                                </DxFormLayoutItem>
+                            </DxFormLayoutGroup>
+                        </DxFormLayout>
+
+                        @* Variations *@
+                        <h4 style="margin: 20px 0 8px;">Variations</h4>
+                        @foreach (var (v, idx) in _formVariations.Select((v, i) => (v, i)))
+                        {
+                            <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px;">
+                                <DxTextBox @bind-Text="v.Name" NullText="Name" CssClass="variation-name" />
+                                <DxSpinEdit @bind-Value="v.PriceAdjustment" MinValue="-1000.0" Increment="0.5" CssClass="variation-price" />
+                                <DxCheckBox @bind-Checked="v.IsAvailable" />
+                                <DxButton IconCssClass="oi oi-trash"
+                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                          RenderStyle="ButtonRenderStyle.Danger"
+                                          Click="@(() => _formVariations.RemoveAt(idx))" />
+                            </div>
+                        }
+                        <DxButton Text="+ Add Variation"
+                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                  Click="@(() => _formVariations.Add(new VariationFormItem()))" />
+
+                        @* Toppings selection *@
+                        <h4 style="margin: 20px 0 8px;">Available Toppings</h4>
+                        @if (_allToppings.Count == 0)
+                        {
+                            <p style="color: #999;">No toppings available</p>
+                        }
+                        else
+                        {
+                            @foreach (var topping in _allToppings)
+                            {
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                                    <DxCheckBox Checked="@(_formToppingIds.Contains(topping.Id!.Value))"
+                                                CheckedChanged="@((bool val) => ToggleTopping(topping.Id!.Value, val))" />
+                                    <span>@topping.Name (+@((topping.Price ?? 0).ToString("C")))</span>
+                                </div>
+                            }
+                        }
+
+                        @* Sides selection *@
+                        <h4 style="margin: 20px 0 8px;">Available Sides</h4>
+                        @if (_allSides.Count == 0)
+                        {
+                            <p style="color: #999;">No sides available</p>
+                        }
+                        else
+                        {
+                            @foreach (var side in _allSides)
+                            {
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                                    <DxCheckBox Checked="@(_formSideIds.Contains(side.Id!.Value))"
+                                                CheckedChanged="@((bool val) => ToggleSide(side.Id!.Value, val))" />
+                                    <span>@side.Name (+@((side.Price ?? 0).ToString("C")))</span>
+                                </div>
+                            }
+                        }
+
+                        @* Allergens selection *@
+                        <h4 style="margin: 20px 0 8px;">Allergens</h4>
+                        @if (_allAllergens.Count == 0)
+                        {
+                            <p style="color: #999;">No allergens available</p>
+                        }
+                        else
+                        {
+                            @foreach (var allergen in _allAllergens)
+                            {
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                                    <DxCheckBox Checked="@(_formAllergenIds.Contains(allergen.Id!.Value))"
+                                                CheckedChanged="@((bool val) => ToggleAllergen(allergen.Id!.Value, val))" />
+                                    <span>@allergen.Name @(!string.IsNullOrEmpty(allergen.Icon) ? allergen.Icon : "")</span>
+                                </div>
+                            }
+                        }
+
+                        @* Buttons *@
+                        <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+                            <DxButton Text="Cancel"
+                                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                      Click="@(() => _popupVisible = false)" />
+                            <DxButton Text="@(_saving ? "Saving..." : "Save")"
+                                      RenderStyle="ButtonRenderStyle.Primary"
+                                      Click="@HandleSave"
+                                      Enabled="@(!_saving)" />
+                        </div>
+                    </div>
+                </BodyContentTemplate>
+            </DxPopup>
+
+            @* Delete Confirmation Popup *@
+            <DxPopup @bind-Visible="_deletePopupVisible"
+                     HeaderText="Confirm Delete"
+                     Width="400px"
+                     ShowCloseButton="true">
+                <BodyContentTemplate Context="delCtx">
+                    <div style="padding: 10px;">
+                        <p>Are you sure you want to delete <strong>@_deletingItem?.Name</strong>?</p>
+                        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px;">
+                            <DxButton Text="Cancel"
+                                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                      Click="@(() => _deletePopupVisible = false)" />
+                            <DxButton Text="@(_deleting ? "Deleting..." : "Delete")"
+                                      RenderStyle="ButtonRenderStyle.Danger"
+                                      Click="@HandleDelete"
+                                      Enabled="@(!_deleting)" />
+                        </div>
+                    </div>
+                </BodyContentTemplate>
+            </DxPopup>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <div style="padding: 40px; text-align: center;">
+            <p>Please log in to access this page.</p>
+            <DxButton Text="Log In" RenderStyle="ButtonRenderStyle.Primary"
+                      Click="@(() => Navigation.NavigateTo("blazor/login"))" />
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+<style>
+    .detail-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 10px;
+    }
+
+    .detail-table th,
+    .detail-table td {
+        text-align: left;
+        padding: 6px 12px;
+        border-bottom: 1px solid #e0e0e0;
+    }
+
+    .detail-table th {
+        background: #f5f5f5;
+        font-weight: 600;
+        font-size: 13px;
+    }
+
+    .field-error {
+        color: #d9534f;
+        font-size: 12px;
+        margin-top: 2px;
+    }
+
+    .invalid-field {
+        border-color: #d9534f !important;
+    }
+
+    .variation-name {
+        flex: 1;
+    }
+
+    .variation-price {
+        width: 120px;
+    }
+</style>
+
+@code {
+    private IGrid? _grid;
+    private CookieAuthenticationStateProvider _authProvider = default!;
+    private bool _hasPermission;
+    private bool _loading = true;
+
+    // Data
+    private List<MenuItem> _items = new();
+    private List<Topping> _allToppings = new();
+    private List<Side> _allSides = new();
+    private List<Allergen> _allAllergens = new();
+
+    private readonly List<string> _categories = new() { "Pizza", "Burger", "Pasta", "Salad", "Drink", "Dessert", "Side", "Other" };
+
+    // Create/Edit popup state
+    private bool _popupVisible;
+    private bool _submitted;
+    private bool _saving;
+    private MenuItem? _editingItem;
+
+    private string _formName = "";
+    private string _formDescription = "";
+    private string _formCategory = "";
+    private double _formBasePrice;
+    private bool _formIsAvailable = true;
+    private List<VariationFormItem> _formVariations = new();
+    private List<int> _formToppingIds = new();
+    private List<int> _formSideIds = new();
+    private List<int> _formAllergenIds = new();
+
+    // Delete popup state
+    private bool _deletePopupVisible;
+    private bool _deleting;
+    private MenuItem? _deletingItem;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authProvider = (CookieAuthenticationStateProvider)AuthStateProvider;
+        _hasPermission = _authProvider.HasPermission(Permissions.MenuItemsView);
+        if (!_hasPermission) return;
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            _loading = true;
+            var itemsTask = Api.Api.MenuItems.GetAsync();
+            var toppingsTask = Api.Api.Toppings.GetAsync();
+            var sidesTask = Api.Api.Sides.GetAsync();
+            var allergensTask = Api.Api.Allergens.GetAsync();
+            await Task.WhenAll(itemsTask, toppingsTask, sidesTask, allergensTask);
+
+            _items = itemsTask.Result ?? new();
+            _allToppings = toppingsTask.Result ?? new();
+            _allSides = sidesTask.Result ?? new();
+            _allAllergens = allergensTask.Result ?? new();
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to load data: " + ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenCreate()
+    {
+        _editingItem = null;
+        _submitted = false;
+        _formName = "";
+        _formDescription = "";
+        _formCategory = "";
+        _formBasePrice = 0;
+        _formIsAvailable = true;
+        _formVariations = new();
+        _formToppingIds = new();
+        _formSideIds = new();
+        _formAllergenIds = new();
+        _popupVisible = true;
+    }
+
+    private void OpenEdit(MenuItem item)
+    {
+        _editingItem = item;
+        _submitted = false;
+        _formName = item.Name ?? "";
+        _formDescription = item.Description ?? "";
+        _formCategory = item.Category ?? "";
+        _formBasePrice = item.BasePrice ?? 0;
+        _formIsAvailable = item.IsAvailable ?? true;
+        _formVariations = (item.Variations ?? new()).Select(v => new VariationFormItem
+        {
+            Name = v.Name ?? "",
+            PriceAdjustment = v.PriceAdjustment ?? 0,
+            IsAvailable = v.IsAvailable ?? true
+        }).ToList();
+        _formToppingIds = (item.MenuItemToppings ?? new()).Where(mt => mt.ToppingId.HasValue).Select(mt => mt.ToppingId!.Value).ToList();
+        _formSideIds = (item.MenuItemSides ?? new()).Where(ms => ms.SideId.HasValue).Select(ms => ms.SideId!.Value).ToList();
+        _formAllergenIds = (item.MenuItemAllergens ?? new()).Where(ma => ma.AllergenId.HasValue).Select(ma => ma.AllergenId!.Value).ToList();
+        _popupVisible = true;
+    }
+
+    private async Task HandleSave()
+    {
+        _submitted = true;
+        if (string.IsNullOrWhiteSpace(_formName)) return;
+
+        _saving = true;
+        try
+        {
+            if (_editingItem != null)
+            {
+                var request = new UpdateMenuItemRequest
+                {
+                    Name = _formName.Trim(),
+                    Description = _formDescription.Trim(),
+                    Category = _formCategory.Trim(),
+                    BasePrice = _formBasePrice,
+                    IsAvailable = _formIsAvailable,
+                    Variations = _formVariations.Select(v => new VariationRequest
+                    {
+                        Name = v.Name,
+                        PriceAdjustment = v.PriceAdjustment,
+                        IsAvailable = v.IsAvailable
+                    }).ToList(),
+                    ToppingIds = _formToppingIds.Select(id => (int?)id).ToList(),
+                    SideIds = _formSideIds.Select(id => (int?)id).ToList(),
+                    AllergenIds = _formAllergenIds.Select(id => (int?)id).ToList()
+                };
+                await Api.Api.MenuItems[_editingItem.Id!.Value].PutAsync(request);
+            }
+            else
+            {
+                var request = new CreateMenuItemRequest
+                {
+                    Name = _formName.Trim(),
+                    Description = _formDescription.Trim(),
+                    Category = _formCategory.Trim(),
+                    BasePrice = _formBasePrice,
+                    IsAvailable = _formIsAvailable,
+                    Variations = _formVariations.Select(v => new VariationRequest
+                    {
+                        Name = v.Name,
+                        PriceAdjustment = v.PriceAdjustment,
+                        IsAvailable = v.IsAvailable
+                    }).ToList(),
+                    ToppingIds = _formToppingIds.Select(id => (int?)id).ToList(),
+                    SideIds = _formSideIds.Select(id => (int?)id).ToList(),
+                    AllergenIds = _formAllergenIds.Select(id => (int?)id).ToList()
+                };
+                await Api.Api.MenuItems.PostAsync(request);
+            }
+
+            _popupVisible = false;
+            await LoadData();
+            Notify.Success("Menu item saved successfully");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to save: " + ex.Message);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void ConfirmDelete(MenuItem item)
+    {
+        _deletingItem = item;
+        _deletePopupVisible = true;
+    }
+
+    private async Task HandleDelete()
+    {
+        if (_deletingItem == null) return;
+        _deleting = true;
+        try
+        {
+            await Api.Api.MenuItems[_deletingItem.Id!.Value].DeleteAsync();
+            _deletePopupVisible = false;
+            await LoadData();
+            Notify.Success("Menu item deleted successfully");
+        }
+        catch (Exception ex)
+        {
+            Notify.Error("Failed to delete: " + ex.Message);
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private void ToggleTopping(int id, bool isChecked)
+    {
+        if (isChecked)
+            _formToppingIds.Add(id);
+        else
+            _formToppingIds.Remove(id);
+    }
+
+    private void ToggleSide(int id, bool isChecked)
+    {
+        if (isChecked)
+            _formSideIds.Add(id);
+        else
+            _formSideIds.Remove(id);
+    }
+
+    private void ToggleAllergen(int id, bool isChecked)
+    {
+        if (isChecked)
+            _formAllergenIds.Add(id);
+        else
+            _formAllergenIds.Remove(id);
+    }
+
+    private class VariationFormItem
+    {
+        public string Name { get; set; } = "";
+        public double PriceAdjustment { get; set; }
+        public bool IsAvailable { get; set; } = true;
+    }
+}
